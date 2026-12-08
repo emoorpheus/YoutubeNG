@@ -163,7 +163,7 @@ npm run package:all
 
 ---
 
-## 📄 Лицензия и благодарности
+## 📜 Авторы, благодарности и лицензия
 
 - Распространяется под лицензией **GPL-3.0-only**. См. [LICENSE](LICENSE) и [NOTICE](NOTICE).
 - Основано на [youtube-webos](https://github.com/NicholasBly/youtube-webos) от NicholasBly, с кодом изменения скорости от Schmiddisen и интеграцией DeArrow от magicsk.

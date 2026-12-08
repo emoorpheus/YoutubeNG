@@ -163,7 +163,7 @@ Outputs will be placed into the `dist/` directory:
 
 ---
 
-## 📄 License & Credits
+## 📜 Credits & License
 
 - Licensed under **GPL-3.0-only**. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 - Fork of [youtube-webos](https://github.com/NicholasBly/youtube-webos) by NicholasBly, with playback speed enhancements from Schmiddisen and DeArrow by magicsk.
