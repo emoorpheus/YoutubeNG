@@ -1,4 +1,4 @@
-import { t } from './i18n/index.js';
+import { t, uiLanguage } from './i18n/index.js';
 import { configRead, configAddChangeListener } from './config.js';
 import { SYNTHETIC_KEY_FLAG } from './utils.js';
 import './return-dislike.css';
@@ -172,14 +172,21 @@ class ReturnYouTubeDislike {
         this.abortController = new AbortController();
     }
     
+    let timeoutId = null;
     try {
       const fetchOptions = {};
       if (HAS_ABORT_CONTROLLER && this.abortController) fetchOptions.signal = this.abortController.signal;
       
       const response = await Promise.race([
-        fetch(`https://returnyoutubedislikeapi.com/votes?videoId=${this.videoID}`, fetchOptions),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 8000))
+        fetch(`https://returnyoutubedislikeapi.com/votes?videoId=${encodeURIComponent(this.videoID)}`, fetchOptions),
+        new Promise((_, reject) => {
+          timeoutId = setTimeout(() => {
+            if (HAS_ABORT_CONTROLLER && this.abortController) this.abortController.abort();
+            reject(new Error('Timeout'));
+          }, 8000);
+        })
       ]);
+      if (timeoutId !== null) { clearTimeout(timeoutId); timeoutId = null; }
       
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       
@@ -656,12 +663,9 @@ class ReturnYouTubeDislike {
            if (this.focusedIndex === -1) this.focusedIndex = 0;
       }
 
-      let nextIndex = this.focusedIndex;
-      if (isDown) {
-          nextIndex = (this.focusedIndex + 1) % this.menuItemsCache.length;
-      } else {
-          nextIndex = (this.focusedIndex - 1 + this.menuItemsCache.length) % this.menuItemsCache.length;
-      }
+      const nextIndex = isDown
+          ? (this.focusedIndex + 1) % this.menuItemsCache.length
+          : (this.focusedIndex - 1 + this.menuItemsCache.length) % this.menuItemsCache.length;
 
       const nextItem = this.menuItemsCache[nextIndex];
       this.isProgrammaticFocus = true;
@@ -756,9 +760,16 @@ class ReturnYouTubeDislike {
   }
 
   formatNumber(num) {
+    const ru = uiLanguage() === 'ru';
     // From 999,950 up the thousands would round to "1000k" (upstream 0.8.5 b2).
-    if (num >= 999950) return (num / 1e6).toFixed(1).replace(/\.0$/, '') + 'm';
-    if (num >= 1e3) return (num / 1e3).toFixed(1).replace(/\.0$/, '') + 'k';
+    if (num >= 999950) {
+      const v = (num / 1e6).toFixed(1).replace(/\.0$/, '');
+      return ru ? v.replace('.', ',') + ' млн' : v + 'm';
+    }
+    if (num >= 1e3) {
+      const v = (num / 1e3).toFixed(1).replace(/\.0$/, '');
+      return ru ? v.replace('.', ',') + ' тыс.' : v + 'k';
+    }
     return num.toString();
   }
   
@@ -819,7 +830,7 @@ if (typeof window !== 'undefined') {
         cleanup();
         let enabled = true;
         if (typeof configRead === 'function') {
-            try { enabled = configRead('enableReturnYouTubeDislike'); } catch {}
+            try { enabled = configRead('enableReturnYouTubeDislike'); } catch { /* default true */ }
         }
         window.returnYouTubeDislike = new ReturnYouTubeDislike(url.searchParams.get('v'), enabled);
         window.returnYouTubeDislike.init();

@@ -1,0 +1,13 @@
+/* Clear the background without changing layout or the tile's focus shadow.
+   The :not() of an ID no element has adds an ID's weight, so this wins over
+   every OLED-Care Mode rule (including html.oled-theme-active ... !important).
+   Ported from upstream youtube-webos 0.8.6-b3 (#221, #231). */
+html body .ytng-preview-cover.ytng-preview-cover:not(#ytng-none) {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+html body img.ytng-preview-cover,
+html body canvas.ytng-preview-cover,
+html body svg.ytng-preview-cover {
+  opacity: 0 !important;
+}

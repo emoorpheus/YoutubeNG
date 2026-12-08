@@ -4,6 +4,8 @@ import { getWebOSVersion } from './webos-utils';
 import { FetchRegistry } from './hooks';
 import { upgradeResponseThumbnails, thumbnailHookRequired } from './thumbnail-quality.js';
 import { applyDeArrow } from './dearrow/index.js';
+import { MATH_LETTERS_APPLY, plainMathLetters } from './math-letters.js';
+import { dropPlaylistRowPreviews } from './playlist-previews.js';
 
 const DEBUG = false;
 const EMOJI_DEBUG = false; 
@@ -71,6 +73,7 @@ const EMOJI_RE_GLOBAL = new RegExp(EMOJI_RE.source, 'g');
 const CLEAN_TEXT_RE = /[\u200B\u200C\u2060\uFEFF]/g;
 // Single-scan gate for "does this string need any emoji work at all" - most
 // YouTube titles are plain text and reject here.
+// eslint-disable-next-line regexp/prefer-character-class
 const NEEDS_TEXT_WORK_RE = new RegExp(EMOJI_RE.source + '|[\\u200B\\u200C\\u2060\\uFEFF]');
 
 const IGNORE_ON_SHORTS = new Set(['SEARCH', 'PLAYER', 'ACTION']);
@@ -373,7 +376,7 @@ export function initTrackingBlock() {
       return originalXHROpen.apply(this, arguments);
     };
 
-    window.XMLHttpRequest.prototype.send = function(body) {
+    window.XMLHttpRequest.prototype.send = function(_body) {
       if (this.__adblockBlocked) {
         return originalXHRSend.call(this); // drop the telemetry body
       }
@@ -441,8 +444,18 @@ function hookedParse(text, reviver) {
   // (localStorage reads, config, per-tile metadata) and none of them can be a
   // filterable response, so those calls must cost as close to nothing as
   // possible on top of the native parse.
-  if (!anyFilterEnabled || !text || text.length < 500) {
+  if (!text || text.length < 500) {
     return origParse.call(this, text, reviver);
+  }
+  if (MATH_LETTERS_APPLY && typeof text === 'string') {
+    text = plainMathLetters(text);
+  }
+  if (!anyFilterEnabled) {
+    const plain = origParse.call(this, text, reviver);
+    if (plain && typeof plain === 'object' && !Array.isArray(plain)) {
+      dropPlaylistRowPreviews(plain);
+    }
+    return plain;
   }
 
   const data = origParse.call(this, text, reviver);
@@ -481,12 +494,14 @@ function hookedParse(text, reviver) {
       removeBlockedNavEntries(data, cfgFlags.removeGlobalShorts, cfgFlags.removeLiveVideos);
     }
 
+    if (!Array.isArray(data)) dropPlaylistRowPreviews(data);
+
     // Thumbnail rewriting runs after filtering, so shelves and ad slots that
     // were just removed are never rewritten, and it reuses the responseType
     // already resolved above instead of detecting the shape a second time.
     if (cfgFlags.upgradeThumbnails) upgradeResponseThumbnails(data, responseType);
     // After the thumbnail upgrade, so a DeArrow thumbnail is the one that sticks.
-    if (cfgFlags.enableDeArrow) applyDeArrow(data, responseType);
+    if (cfgFlags.enableDeArrow) applyDeArrow(data, responseType, text);
 
     if (cfgFlags.enableTrackingBlock) {
         // trackingParams across the whole tree at depth 15, then emoji on

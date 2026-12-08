@@ -59,6 +59,7 @@ export default {
     'Fix Multiline Titles': 'Fix Multiline Titles',
     'New Liquid Glass UI': 'New Liquid Glass UI',
     'Force Previews': 'Force Previews',
+    'Fix Black Tile Previews': 'Fix Black Tile Previews',
     'Emoji + Characters Fix': 'Emoji + Characters Fix',
     'Guest Mode: Hide Sign-in Buttons': 'Guest Mode: Hide Sign-in Buttons',
     'Force Max Quality': 'Force Max Quality',

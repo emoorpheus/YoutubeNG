@@ -49,7 +49,8 @@ const configs = [
       'no-useless-return': 'error',
       'arrow-body-style': ['error', 'as-needed'],
       'no-lonely-if': 'error',
-      'prefer-object-has-own': 'error',
+      // Disabled: legacy build targets webOS 3 (Chromium 38), which has no Object.hasOwn.
+      'prefer-object-has-own': 'off',
       'prefer-exponentiation-operator': 'error',
       'prefer-regex-literals': ['error', { disallowRedundantWrapping: true }],
       'array-callback-return': [
@@ -104,8 +105,17 @@ const configs = [
   },
 
   {
+    // Intentionally written in ES5 style for Chromium 38 hot paths.
+    files: ['src/perf_mon.js', 'src/hooks/buffer-limit.js'],
+    rules: {
+      'no-var': 'off',
+      'no-unused-vars': 'off'
+    }
+  },
+
+  {
     // `ignores` field must be in the very bottom config.
-    ignores: ['dist/**/*', '**/*-polyfill.*', 'src/vendor/**/*']
+    ignores: ['dist/**/*', '**/*-polyfill.*', 'src/vendor/**/*', 'bench/**/*']
   }
 ] as const satisfies Linter.Config[];
 

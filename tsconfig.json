@@ -1,10 +1,15 @@
 {
-  "extends": "./tsconfig.base.json",
   "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ESNext", "DOM"],
     "allowJs": true,
-
-    "lib": ["ESNext", "DOM"]
+    "checkJs": false,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "strict": false,
+    "esModuleInterop": true
   },
-  "include": ["./src"],
-  "references": [{ "path": "./tsconfig.tooling.json" }]
+  "include": ["./src/**/*.ts"]
 }

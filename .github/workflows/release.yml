@@ -2,6 +2,11 @@ name: Build & Release
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.1.0); defaults to v<package.json version>'
+        required: false
+        default: ''
   push:
     tags:
       - 'v*.*'
@@ -21,7 +26,23 @@ jobs:
           node-version: lts/*
           cache: npm
 
+      - name: Resolve release tag
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+            if [ -z "$TAG" ]; then
+              TAG="v$(node -p "require('./package.json').version")"
+            fi
+          else
+            TAG="$GITHUB_REF_NAME"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
       - run: npm ci
+      - run: npm run lint
+      - run: npm run i18n:check
+      - run: bash bench/run-all.sh release
       - run: npm run package:all
       - run: npm run manifest
 
@@ -29,15 +50,16 @@ jobs:
       # installers' checksums.
       - name: Release notes and checksums
         run: |
-          node tools/release-notes.cjs "$GITHUB_REF_NAME" > dist/release-notes.md
+          node tools/release-notes.cjs "${{ steps.meta.outputs.tag }}" > dist/release-notes.md
           (cd dist && sha256sum *.ipk > SHA256SUMS)
 
       - name: Create release
         uses: ncipollo/release-action@v1
         with:
-          name: '${{ github.ref_name }}'
+          tag: '${{ steps.meta.outputs.tag }}'
+          name: '${{ steps.meta.outputs.tag }}'
           # v1.0.0 is a release; v1.0.0-pre-release02 and the like are pre-releases.
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(steps.meta.outputs.tag, '-') }}
           draft: false
           allowUpdates: true
           omitNameDuringUpdate: true

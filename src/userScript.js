@@ -31,6 +31,7 @@ import './comments-fix.js';
 import './watch.js';
 import './lang-settings-fix';
 import './oled-true-black.js'; // True Black OLED preset (follows the OLED-Care switch)
+import './preview-cover.js'; // Fix Black Tile Previews on webOS 22+ & OLED mode
 import './ui-minimal.css'; // flat skin for the custom UI; must stay after ui.js / sponsorblock.js
 
 import { initBufferLimit } from './hooks/buffer-limit.js';

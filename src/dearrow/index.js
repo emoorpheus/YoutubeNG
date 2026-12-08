@@ -68,19 +68,26 @@ function wipe() {
   forgetThumbs();
 }
 
+// Keys every video tile sits under in an InnerTube JSON response (classic + webOS 25 lockups).
+const TILE_KEY = '"tileRenderer"';
+const LOCKUP_KEY = '"lockupViewModel"';
+
 /**
  * The parse hook's step (adblock.js) for an InnerTube response:
  * its video tiles get what is decided, new videos are queued for a lookup,
- * and the rendered tiles are swept a moment later. Player responses carry no
- * tiles and are skipped.
+ * and the rendered tiles are swept a moment later. Player responses and
+ * responses whose JSON text contains no tile/lockup key are skipped
+ * (upstream 0.8.6 b1).
  */
-export function applyDeArrow(data, responseType) {
+export function applyDeArrow(data, responseType, text) {
   if (!data || typeof data !== 'object' || responseType === 'PLAYER') return;
   // Before any patching: a wipe in the middle of a response would free blobs
   // this same response was just given.
   if (videos.size >= CACHE_LIMIT || thumbsFull()) wipe();
-  const found = patchResponseTiles(data);
-  if (found.length) queueLookups(found);
+  if (typeof text !== 'string' || text.indexOf(TILE_KEY) !== -1 || text.indexOf(LOCKUP_KEY) !== -1) {
+    const found = patchResponseTiles(data);
+    if (found.length) queueLookups(found);
+  }
   scheduleSweep();
 }
 

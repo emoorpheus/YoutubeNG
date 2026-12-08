@@ -6,6 +6,34 @@ Until the first GitHub release, 1.0.0, test builds are numbered 1.0.0 pre-releas
 
 - Repository chores and test-plan backlog (see `docs/ROADMAP.md`).
 
+## 1.1.0
+
+Upstream 0.8.6 fixes, OLED preview fix, Russian dislike formatting, and build/CI hardening:
+
+- **Fix Black Tile Previews (webOS 22+ & OLED Mode):** clears page layers painted over inline video previews so previews show instead of playing sound over a black tile; runs automatically while OLED-Care Mode is on, with a toggle in UI Tweaks (from upstream 0.8.6-b3, #221 / #231).
+- **Playlist pages:** stops invisible full-screen background previews in Watch Later and other playlists that used to auto-open videos after ~40 s (upstream 0.8.6-b2, #227).
+- **Fancy Unicode letters (webOS 5+):** converts Mathematical Alphanumeric Symbols in channel names and titles to plain letters so they no longer render as empty boxes (upstream 0.8.6-b3, #122).
+- **Force Video Codec:** stops declining capability probes with `framerate=`, `width=`, or `eotf=` parameters, preventing 480p30 fallbacks on 60 fps / 4K streams when a codec is pinned (upstream 0.8.6-b2, PR #212).
+- **Exact Chapter Skip:** reads real `chapters[].start` timestamps from the player bar renderer instead of estimating from marker pixel widths (upstream 0.8.6-b2, #225).
+- **webOS 25/26 Re:New detection:** compares firmware version against platform year so upgraded TVs receive webOS 25+ fixes (upstream 0.8.6-b3, #236).
+- **DeArrow performance:** skips traversing JSON responses that contain no video tiles or lockups (upstream 0.8.6-b1).
+- **Return YouTube Dislike:** localizes dislike suffixes for Russian UI (`тыс.` / `млн`), URL-encodes `videoId`, and properly clears/aborts timed-out requests.
+- **Build, packaging & CI:** moved README screenshots out of `assets/` into `docs/screenshots/` (preventing 2.5 MB `.ipk` bloat), removed `+` from the webOS 22 installer filename (`_all_webOS22.ipk`) so `SHA256SUMS` matches GitHub Releases, added `homepage` for complete Homebrew Channel manifests, fixed `tsconfig.json` (`noEmit`), resolved all ESLint errors, enabled `npm run lint` + `force-codec` + `sponsorblock-labels` tests in CI, and fixed manual `workflow_dispatch` releases.
+
+### Русский
+
+Перенос исправлений из upstream 0.8.6, фикс чёрных превью в OLED-режиме, локализация дизлайков и исправления сборки/CI:
+
+- **Исправление чёрных превью плиток (webOS 22+ и OLED-режим):** убирает перекрытие видео-превью фоном страницы, чтобы превью отображалось вместо чёрного квадрата со звуком; автоматически работает при включённом OLED-режиме, переключатель добавлен в «Оформление» (#221, #231).
+- **Плейлисты («Смотреть позже» и др.):** отключены невидимые фоновые превью, которые проигрывали звук и сами открывали ролик через ~40 с (#227).
+- **Красивые Unicode-буквы (webOS 5+):** математические символы в названиях каналов и роликов переводятся в обычные буквы, чтобы вместо них не рисовались пустые квадраты `□□□` (#122).
+- **Принудительный видеокодек:** пробы плеера с `framerate=`, `width=` и `eotf=` больше не отклоняются, что устраняет падение 60 fps / 4K видео до 480p30 при закреплённом кодеке (PR #212).
+- **Точный пропуск глав:** используется реальное время старта глав `chapters[].start` вместо расчёта по ширине делений в пикселях (#225).
+- **Определение webOS 25/26 (LG Re:New):** учитывается версия прошивки наряду с годом модели ТВ (#236).
+- **Ускорение DeArrow:** ответы YouTube без карточек видео пропускаются без обхода дерева.
+- **Return YouTube Dislike:** добавлена локализация суффиксов для русского интерфейса (`тыс.` / `млн`), экранирование `videoId` и корректная отмена таймаутов.
+- **Сборка, пакеты и CI:** скриншоты перенесены из `assets/` в `docs/screenshots/` (исключено раздувание `.ipk` на 2.5 МБ), убран символ `+` из имени пакета (`_all_webOS22.ipk`) для совместимости с `SHA256SUMS` на GitHub, добавлен `homepage` для манифеста Homebrew Channel, исправлены `tsconfig.json`, `release.yml`, все ошибки ESLint и добавлены недостающие тесты в `run-all.sh`.
+
 ## 1.0.0
 
 First major feature release of YouTube Next-Gen, verified on LG OLED TV (webOS 24). Consolidates all pre-release07 optimisations, security hardening, and performance improvements:

@@ -61,6 +61,7 @@ function load(config) {
     String,
     Object,
     JSON,
+    t: (s) => s,
     configRead: (k) => config[k],
     segmentTypes: {
       sponsor: { color: '#00d400' },

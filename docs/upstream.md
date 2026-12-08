@@ -25,6 +25,18 @@ git fetch nb --tags
 | restructure: no spatial-navigation polyfill | nothing used it once the panel moved its own focus; it only cost startup | `src/spatial-navigation-polyfill.js`, `src/spatial-navigation.modern.js` and their bench tests removed; `bench/panel-nav-test.cjs` runs webOS 3 with DOM collections that cannot be made iterable, as `spatnav-correctness.cjs` did. Sizes in `docs/perf.md` |
 | restructure: one `<style>` | every stylesheet had a `<style>` of its own (style-loader), 15 at start on webOS 3, 13 on webOS 22+ | `tools/css-collect-loader.cjs`, `src/styles.js` (b2's; here the element goes in with the first stylesheet, @import rules first), `webpack.config.js`; `ui.js`'s static block goes through it too, in its old place. `bench/smoke.cjs` and `bench/modern-smoke.cjs` check it. Numbers in `docs/perf.md` |
 
+## From 0.8.6 beta 1–3 (`v0.8.6-b1`..`v0.8.6-b3`), ported
+
+| Upstream | What it fixes | Here |
+|---|---|---|
+| #221, #231 (PR #229) | Black tile previews with sound on webOS 22+ and in OLED-Care Mode | `src/preview-cover.js`, `src/preview-cover.css`, `src/preview-cover-absent.js`, `src/config.js` (`clearPreviewCover`), `src/ui.js` |
+| #227 | Watch Later / playlist pages played invisible background previews and auto-opened videos after ~40 s | `src/playlist-previews.js`, `src/adblock.js` |
+| #122 | Fancy Mathematical Alphanumeric Unicode letters showed as empty boxes on webOS 5+ | `src/math-letters.js`, `src/adblock.js`, `src/dearrow/titles.js` |
+| PR #212 | Force Video Codec fell back to 480p30 because capability probes with `framerate=`/`width=`/`eotf=` were declined | `src/force-codec.js` (`FEATURE_PARAM_RE`) |
+| #225 | Skip to Next/Previous Chapter used pixel widths (minutes off on long videos); now reads exact `chapters[].start` | `src/ui.js` (`skipChapter`) |
+| #236 | LG Re:New webOS 25/26 TVs kept their build year in UA and were detected as older webOS | `src/webos-utils.js` (`byFirmware > byYear`) |
+| 0.8.6 b1 | DeArrow fast-skips JSON responses that contain neither `tileRenderer` nor `lockupViewModel` | `src/dearrow/index.js` |
+
 ## Not ported yet
 
 Planned for a rebase onto 0.8.5 final, not the beta:

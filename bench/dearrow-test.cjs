@@ -997,7 +997,8 @@ function shown(win, id) {
     const p = boot({ dearrowTitleFormatting: 'title_case' });
     await wait(50);
     render(p.win, p.win.JSON.parse(response([tile('norandom001', fancy)])));
-    await waitFor(() => shown(p.win, 'norandom001').title !== fancy, 2000);
+    const beforeDeArrow = shown(p.win, 'norandom001').title;
+    await waitFor(() => shown(p.win, 'norandom001').title !== beforeDeArrow, 2000);
     t(
       'Fancy text: mathematical bold letters read as plain ones, then Title Case',
       shown(p.win, 'norandom001').title === 'The Best Gpu',

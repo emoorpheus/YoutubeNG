@@ -53,6 +53,7 @@ export default {
     'Fix Multiline Titles': 'Многострочные заголовки',
     'New Liquid Glass UI': 'Интерфейс Liquid Glass',
     'Force Previews': 'Превью видео',
+    'Fix Black Tile Previews': 'Исправить чёрные превью плиток',
     'Emoji + Characters Fix': 'Исправление эмодзи и символов',
     'Guest Mode: Hide Sign-in Buttons': 'Гость: скрыть кнопки входа',
     'Force Max Quality': 'Всегда макс. качество',

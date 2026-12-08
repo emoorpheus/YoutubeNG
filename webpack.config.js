@@ -55,7 +55,9 @@ const makeConfig = (env) => {
           } : {
           // DeArrow's title formatter: 48 KiB, and of the TVs the legacy build
           // runs on only webOS 5 and 6 could use it (upstream 0.8.5 b2).
-          [path.resolve(__dirname, 'src/dearrow/formatter.js')]: path.resolve(__dirname, 'src/dearrow/formatter-absent.js')
+          [path.resolve(__dirname, 'src/dearrow/formatter.js')]: path.resolve(__dirname, 'src/dearrow/formatter-absent.js'),
+          // Black tile previews occur on webOS 22+ only (upstream 0.8.6 b2).
+          [path.resolve(__dirname, 'src/preview-cover.js')]: path.resolve(__dirname, 'src/preview-cover-absent.js')
           })
         }
       },

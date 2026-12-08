@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/emoorpheus/YoutubeNG/releases/latest"><img src="https://img.shields.io/badge/release-v1.0.0-red.svg?style=flat-square" alt="Latest Release" /></a>
-  <img src="https://img.shields.io/badge/webOS-3.0%2B%20%7C%2022%2B%20%7C%2024%2B-brightgreen.svg?style=flat-square" alt="Supported webOS" />
+  <a href="https://github.com/emoorpheus/YoutubeNG/releases/latest"><img src="https://img.shields.io/badge/release-v1.1.0-red.svg?style=flat-square" alt="Latest Release" /></a>
+  <img src="https://img.shields.io/badge/webOS-3.0%2B%20%7C%2022%2B%20%7C%2026-brightgreen.svg?style=flat-square" alt="Supported webOS" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue.svg?style=flat-square" alt="License" /></a>
   <img src="https://img.shields.io/badge/lang-English%20%7C%20Русский-orange.svg?style=flat-square" alt="Languages" />
 </p>
@@ -29,7 +29,7 @@
 It brings essential desktop-class browser features directly to your television remote: seamless ad blocking, SponsorBlock segments, dislike counts, custom playback speeds with 1080p retention, and a specialized True Black theme tailored for OLED displays.
 
 <p align="center">
-  <img src="assets/docs/home-oled.png" width="90%" alt="YouTube Next-Gen Home Screen in OLED Mode" />
+  <img src="docs/screenshots/home-oled.png" width="90%" alt="YouTube Next-Gen Home Screen in OLED Mode" />
   <br>
   <i>Home screen with True Black (#000000) OLED theme and uncluttered layout</i>
 </p>
@@ -58,8 +58,8 @@ It brings essential desktop-class browser features directly to your television r
     <td width="50%" align="center"><b>Quick Settings Panel (Remote-Optimized)</b></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/docs/player-sponsorblock.jpg" width="100%" alt="Player with SponsorBlock Segments" /></td>
-    <td align="center"><img src="assets/docs/settings-en.png" width="100%" alt="YouTube Next-Gen Settings Panel" /></td>
+    <td align="center"><img src="docs/screenshots/player-sponsorblock.jpg" width="100%" alt="Player with SponsorBlock Segments" /></td>
+    <td align="center"><img src="docs/screenshots/settings-en.png" width="100%" alt="YouTube Next-Gen Settings Panel" /></td>
   </tr>
   <tr>
     <td align="center"><i>Visual colored SponsorBlock segments on the progress bar and OLED-dark player pill buttons</i></td>
@@ -75,8 +75,8 @@ Choose the installer matching your TV's webOS generation:
 
 | Package | Supported webOS | Target Models | Size |
 |---|---|---|---|
-| **`youtube.nextgen_1.0.0_all_webOS22+.ipk`** | **webOS 22+ (6.x+)** | 2022, 2023, 2024, 2025+ models (Chromium 87+) | **~109 KB** *(Fastest & lightest)* |
-| **`youtube.nextgen_1.0.0_all.ipk`** | **webOS 3.0 – 6.x** | Legacy & older models (Chromium 38+) | **~126 KB** *(Includes polyfills)* |
+| **`youtube.nextgen_1.1.0_all_webOS22.ipk`** | **webOS 22+ (6.x+)** | 2022, 2023, 2024, 2025, 2026+ models (Chromium 87+) | **~110 KB** *(Fastest & lightest)* |
+| **`youtube.nextgen_1.1.0_all.ipk`** | **webOS 3.0 – 6.x** | Legacy & older models (Chromium 38+) | **~127 KB** *(Includes polyfills)* |
 
 ---
 
@@ -91,13 +91,13 @@ Ensure your TV is accessible in **Developer Mode** or has **Root** (via [webosbr
 
 ### Method 2: webOS CLI (ares-cli)
 ```bash
-ares-install -d tv youtube.nextgen_1.0.0_all_webOS22+.ipk
+ares-install -d tv youtube.nextgen_1.1.0_all_webOS22.ipk
 ares-launch -d tv youtube.nextgen
 ```
 
 ### Method 3: Rooted TV over SSH
 ```bash
-scp youtube.nextgen_1.0.0_all_webOS22+.ipk root@TV_IP:/tmp/ng.ipk
+scp youtube.nextgen_1.1.0_all_webOS22.ipk root@TV_IP:/tmp/ng.ipk
 ssh root@TV_IP 'luna-send -n 1 luna://com.webos.appInstallService/dev/install "{\"id\":\"youtube.nextgen\",\"ipkUrl\":\"/tmp/ng.ipk\",\"subscribe\":false}"'
 ```
 
@@ -150,8 +150,8 @@ npm run package:all
 ```
 
 Outputs will be placed into the `dist/` directory:
-- `dist/youtube.nextgen_1.0.0_all.ipk`
-- `dist/youtube.nextgen_1.0.0_all_webOS22+.ipk`
+- `dist/youtube.nextgen_1.1.0_all.ipk`
+- `dist/youtube.nextgen_1.1.0_all_webOS22.ipk`
 
 ---
 

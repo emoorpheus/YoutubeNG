@@ -19,7 +19,7 @@ import { configRead } from './config.js';
 import './start-screen.css';
 
 const GROWN = 'ytng-start-grown';
-const CENTRED = /^(center|50%)( (center|50%))?$/;
+const CENTRED = /^(?:center|50%)(?: (?:center|50%))?$/;
 
 /** Grows the loader if it is there and looks as expected; true if it did. */
 export function growStartScreen() {
@@ -27,7 +27,7 @@ export function growStartScreen() {
   if (!loader || loader.classList.contains(GROWN)) return false;
   const cs = window.getComputedStyle(loader);
   const drawnAsExpected = /^url\(/.test(cs.backgroundImage) &&
-    /^60%( auto)?$/.test(cs.backgroundSize) &&
+    /^60%(?: auto)?$/.test(cs.backgroundSize) &&
     CENTRED.test(cs.backgroundPosition) &&
     /^no-repeat/.test(cs.backgroundRepeat);
   if (!drawnAsExpected) return false;

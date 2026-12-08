@@ -34,7 +34,7 @@ YouTube Next-Gen (NG, short for new-gen): a YouTube app for LG webOS TVs, a fork
 npm ci
 npm run build            # legacy: webOS 3+ (ES5 + polyfills)
 npm run build:modern     # webOS 22+ (Chrome 87)
-npm run package:all      # both installers into dist/: *_all.ipk and *_all_webOS22+.ipk
+npm run package:all      # both installers into dist/: *_all.ipk and *_all_webOS22.ipk
 npm run i18n:check       # translations match the source (CI runs it)
 npm run i18n:template    # rewrite src/i18n/template.js after UI text changes
 npm run lint
@@ -48,9 +48,7 @@ node bench/speed-cap-test.cjs dist/webOSUserScripts/userScript.js
 node bench/startup-bench.cjs old.js new.js legacy 100   # startup A/B, see docs/perf.md
 ```
 
-`run-all.sh` passes in full: it ends with `all passed`. `bench/speed-test.cjs` and `bench/settings-speed-test.cjs` target an older speed implementation and are not in the suite.
-
-Do not run `npm run type-check` (`tsc -b`); it is not part of the build. Do not edit `node_modules/` or `dist/`.
+`run-all.sh` passes in full: it ends with `all passed`. Do not edit `node_modules/` or `dist/`.
 
 ## Rules
 

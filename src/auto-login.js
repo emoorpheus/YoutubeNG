@@ -112,7 +112,7 @@ function disablePromoUpsell(enable = true) {
       if (existing) {
         try {
           envelope = JSON.parse(existing);
-        } catch (e) {
+        } catch {
           envelope = null;
         }
       }
@@ -185,8 +185,8 @@ let bypassTimer = null;
 
 function isAddAccountTile(tile) {
     // YouTube's own data for the tile: "Add account" and "Add kids account" start a sign-in.
-    let data = null;
-    try { data = tile.__instance.props.data; } catch (e) { data = null; }
+    let data;
+    try { data = tile.__instance.props.data; } catch { data = null; }
     if (data && data.onSelectCommand) return !!data.onSelectCommand.startSignInCommand;
     // No component data to read: "Add account" is the tile drawn with an icon, not a picture.
     return !!tile.querySelector('yt-icon') && !tile.querySelector('ytlr-thumbnail-details');

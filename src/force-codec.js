@@ -249,6 +249,18 @@ function filterStreamingData(streaming) {
 
 /* ----------------------------------------------------------------- hooks --- */
 
+// A parameter in a capability probe other than codecs= (framerate=30, width=640, eotf=bt709).
+// Declining these under a pinned codec makes YouTube drop 60 fps formats and fall back to 480p30
+// (upstream 0.8.6 b2, PR #212).
+const FEATURE_PARAM_RE = /;\s*(?!codecs\s*=)[a-z-]+\s*=/i;
+
+function declines(type) {
+  if (!narrowing() || typeof type !== 'string' || !isVideoMime(type)) return false;
+  if (FEATURE_PARAM_RE.test(type)) return false;
+  const codec = detectCodec(type);
+  return codec !== null && !allowsCodec(codec);
+}
+
 function installHooks() {
   if (installed) return;
   installed = true;
@@ -258,12 +270,9 @@ function installHooks() {
   if (window.MediaSource && typeof MediaSource.isTypeSupported === 'function') {
     origIsTypeSupported = MediaSource.isTypeSupported;
     MediaSource.isTypeSupported = function (type) {
-      if (narrowing() && typeof type === 'string' && isVideoMime(type)) {
-        const codec = detectCodec(type);
-        if (codec !== null && !allowsCodec(codec)) {
-          debugLog('declined', type);
-          return false;
-        }
+      if (declines(type)) {
+        debugLog('declined', type);
+        return false;
       }
       return origIsTypeSupported.apply(this, arguments);
     };
@@ -273,10 +282,7 @@ function installHooks() {
   if (window.HTMLMediaElement) {
     origCanPlayType = HTMLMediaElement.prototype.canPlayType;
     HTMLMediaElement.prototype.canPlayType = function (type) {
-      if (narrowing() && typeof type === 'string' && isVideoMime(type)) {
-        const codec = detectCodec(type);
-        if (codec !== null && !allowsCodec(codec)) return '';
-      }
+      if (declines(type)) return '';
       return origCanPlayType.apply(this, arguments);
     };
   }

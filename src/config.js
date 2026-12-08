@@ -197,6 +197,7 @@ const configOptions = new Map([
   ['fixMultilineTitles', { default: true, desc: 'Fix Multiline Titles' }],
   ['removeBlackBorders', { default: false, desc: 'New Liquid Glass UI' }],
   ['forcePreviews', { default: 'disabled', desc: 'Force Previews' }],
+  ['clearPreviewCover', { default: true, desc: 'Fix Black Tile Previews' }],
   ['enableLegacyEmojiFix', { default: true, desc: 'Emoji + Characters Fix' }],
   ['hideGuestSignInPrompts', { default: false, desc: 'Guest Mode: Hide Sign-in Buttons' }],
   ['forceHighResVideo', { default: false, desc: 'Force Max Quality' }],
@@ -232,7 +233,8 @@ for (const [k, v] of configOptions) { defaultConfig[k] = v.default; }
 const changeListeners = new Map();
 
 function loadStoredConfig() {
-  const storage = window.localStorage.getItem(CONFIG_KEY);
+  let storage;
+  try { storage = window.localStorage.getItem(CONFIG_KEY); } catch { return null; }
   if (storage === null) return null;
   let stored;
   try { stored = JSON.parse(storage); } catch { return null; }

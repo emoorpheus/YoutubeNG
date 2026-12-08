@@ -1,4 +1,3 @@
-/* eslint-disable no-console */
 /**
  * perf_mon.js — NG Engine Diagnostics
  * =====================================================================

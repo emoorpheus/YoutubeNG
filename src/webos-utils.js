@@ -21,26 +21,26 @@ export function getWebOSVersion() {
 
   const ua = window.navigator.userAgent;
 
-  // 1. Check Platform Year
+  // 1. Platform year (from 2022 the version itself, before that the table).
   const platformMatch = ua.match(/webOS\.TV-(\d{4})/);
-  if (platformMatch) {
-    const year = parseInt(platformMatch[1], 10);
-    if (WEBOS_YEAR_MAP[year]) {
-      cachedWebOSVersion = WEBOS_YEAR_MAP[year];
-      console.info(`[WebOSUtils] Detected webOS ${cachedWebOSVersion} via platform year: ${year}`);
-      return cachedWebOSVersion;
-    }
-  }
+  const year = platformMatch ? parseInt(platformMatch[1], 10) : 0;
+  const byYear = year >= 2022 ? year - 2000 : WEBOS_YEAR_MAP[year];
 
-  // 2. Check Firmware Version (Fallback for webOS 25+)
-  const firmwareMatch = ua.match(/_TV_O18\/(\d+\.\d+\.\d+)/);
-  if (firmwareMatch) {
-    const majorVersion = parseInt(firmwareMatch[1].split('.')[0], 10);
-    if (majorVersion >= 33) {
-      cachedWebOSVersion = 25;
-      console.info(`[WebOSUtils] Detected webOS 25 via firmware version: ${firmwareMatch[1]}`);
-      return cachedWebOSVersion;
+  // 2. Firmware version: 33.x is webOS 25, 43.x is webOS 26 (LG Re:New TVs keep
+  // their build year in webOS.TV-YYYY while running a newer webOS; upstream 0.8.6 b3 #236).
+  const firmwareMatch = ua.match(/_TV_O18\/((\d+)\.\d+\.\d+)/);
+  const major = firmwareMatch ? parseInt(firmwareMatch[2], 10) : 0;
+  const byFirmware = major >= 33 ? 22 + Math.floor(major / 10) : 0;
+
+  if (byYear || byFirmware) {
+    if (byFirmware > (byYear || 0)) {
+      cachedWebOSVersion = byFirmware;
+      console.info(`[WebOSUtils] Detected webOS ${byFirmware} via firmware version: ${firmwareMatch[1]}`);
+    } else {
+      cachedWebOSVersion = byYear;
+      console.info(`[WebOSUtils] Detected webOS ${byYear} via platform year: ${year}`);
     }
+    return cachedWebOSVersion;
   }
 
   // 3. Fallback: Chrome version detection (for simulator environments)

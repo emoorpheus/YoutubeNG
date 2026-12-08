@@ -29,7 +29,6 @@ import { configRead } from '../config.js';
 const LANGUAGES = [ru];
 
 // Not Object.hasOwn: webOS 3 (Chrome 38) does not have it.
-// eslint-disable-next-line prefer-object-has-own
 const has = (obj, key) => !!obj && Object.prototype.hasOwnProperty.call(obj, key);
 
 const byCode = {};

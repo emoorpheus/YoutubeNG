@@ -152,7 +152,7 @@ function show() {
 
   const row = el('div', 'ytng-welcome-buttons');
   buttons = [makeButton(t('Got it'), 'close', 0), makeButton(t('Open settings'), 'open', 1)];
-  buttons.forEach((b) => row.appendChild(b));
+  buttons.forEach((b) => { row.appendChild(b); });
   card.appendChild(row);
   overlay.appendChild(card);
   // Pointer clicks next to the card must not reach the tiles behind it.

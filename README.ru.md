@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/emoorpheus/YoutubeNG/releases/latest"><img src="https://img.shields.io/badge/релиз-v1.0.0-red.svg?style=flat-square" alt="Последний релиз" /></a>
-  <img src="https://img.shields.io/badge/webOS-3.0%2B%20%7C%2022%2B%20%7C%2024%2B-brightgreen.svg?style=flat-square" alt="Поддерживаемые webOS" />
+  <a href="https://github.com/emoorpheus/YoutubeNG/releases/latest"><img src="https://img.shields.io/badge/релиз-v1.1.0-red.svg?style=flat-square" alt="Последний релиз" /></a>
+  <img src="https://img.shields.io/badge/webOS-3.0%2B%20%7C%2022%2B%20%7C%2026-brightgreen.svg?style=flat-square" alt="Поддерживаемые webOS" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/лицензия-GPL--3.0-blue.svg?style=flat-square" alt="Лицензия" /></a>
   <img src="https://img.shields.io/badge/язык-Русский%20%7C%20English-orange.svg?style=flat-square" alt="Языки" />
 </p>
@@ -29,7 +29,7 @@
 Приложение переносит на большой экран функции продвинутого браузера: полноценное удаление рекламы, пропуск спонсорских вставок (SponsorBlock), отображение дизлайков, изменение скорости без потери разрешения (1080p) и специальную тему True Black, созданную для экранов OLED.
 
 <p align="center">
-  <img src="assets/docs/home-oled.png" width="90%" alt="Главный экран YouTube Next-Gen в OLED-режиме" />
+  <img src="docs/screenshots/home-oled.png" width="90%" alt="Главный экран YouTube Next-Gen в OLED-режиме" />
   <br>
   <i>Главный экран в режиме OLED: идеальный чёрный фон (#000000) без паразитного свечения матрицы</i>
 </p>
@@ -58,8 +58,8 @@
     <td width="50%" align="center"><b>Меню настроек YouTube Next-Gen</b></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/docs/player-sponsorblock.jpg" width="100%" alt="Плеер с сегментами SponsorBlock" /></td>
-    <td align="center"><img src="assets/docs/settings-ru.png" width="100%" alt="Панель настроек YouTube Next-Gen" /></td>
+    <td align="center"><img src="docs/screenshots/player-sponsorblock.jpg" width="100%" alt="Плеер с сегментами SponsorBlock" /></td>
+    <td align="center"><img src="docs/screenshots/settings-ru.png" width="100%" alt="Панель настроек YouTube Next-Gen" /></td>
   </tr>
   <tr>
     <td align="center"><i>Цветные сегменты SponsorBlock на полосе перемотки и темные кнопки управления</i></td>
@@ -75,8 +75,8 @@
 
 | Файл пакета | Поддерживаемая webOS | Модели ТВ | Размер |
 |---|---|---|---|
-| **`youtube.nextgen_1.0.0_all_webOS22+.ipk`** | **webOS 22+ (6.x+)** | Модели 2022, 2023, 2024, 2025+ гг. (Chromium 87+) | **~109 КБ** *(Максимально быстрый)* |
-| **`youtube.nextgen_1.0.0_all.ipk`** | **webOS 3.0 – 6.x** | Старые модели и классические версии (Chromium 38+) | **~126 КБ** *(Содержит полифилы)* |
+| **`youtube.nextgen_1.1.0_all_webOS22.ipk`** | **webOS 22+ (6.x+)** | Модели 2022, 2023, 2024, 2025, 2026+ гг. (Chromium 87+) | **~110 КБ** *(Максимально быстрый)* |
+| **`youtube.nextgen_1.1.0_all.ipk`** | **webOS 3.0 – 6.x** | Старые модели и классические версии (Chromium 38+) | **~127 КБ** *(Содержит полифилы)* |
 
 ---
 
@@ -91,13 +91,13 @@
 
 ### Способ 2: Через консоль webOS CLI (ares-cli)
 ```bash
-ares-install -d tv youtube.nextgen_1.0.0_all_webOS22+.ipk
+ares-install -d tv youtube.nextgen_1.1.0_all_webOS22.ipk
 ares-launch -d tv youtube.nextgen
 ```
 
 ### Способ 3: Для ТВ с Root-доступом по SSH
 ```bash
-scp youtube.nextgen_1.0.0_all_webOS22+.ipk root@TV_IP:/tmp/ng.ipk
+scp youtube.nextgen_1.1.0_all_webOS22.ipk root@TV_IP:/tmp/ng.ipk
 ssh root@TV_IP 'luna-send -n 1 luna://com.webos.appInstallService/dev/install "{\"id\":\"youtube.nextgen\",\"ipkUrl\":\"/tmp/ng.ipk\",\"subscribe\":false}"'
 ```
 
@@ -150,8 +150,8 @@ npm run package:all
 ```
 
 Собранные файлы появятся в каталоге `dist/`:
-- `dist/youtube.nextgen_1.0.0_all.ipk`
-- `dist/youtube.nextgen_1.0.0_all_webOS22+.ipk`
+- `dist/youtube.nextgen_1.1.0_all.ipk`
+- `dist/youtube.nextgen_1.1.0_all_webOS22.ipk`
 
 ---
 

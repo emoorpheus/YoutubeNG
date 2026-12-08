@@ -6,18 +6,21 @@ LABEL="${1:-run}"
 set -o pipefail
 FAILED=0
 trap 'FAILED=$((FAILED+1)); echo "!!! the step above FAILED"' ERR
+WEBPACK=./node_modules/.bin/webpack
 echo "==================== $LABEL ===================="
 echo "--- release notes from CHANGELOG.md ---"; node bench/release-notes-test.cjs 2>&1 | tail -1
-npx webpack --mode=production > /tmp/leg.log 2>&1
+$WEBPACK --mode=production > /tmp/leg.log 2>&1
 E=$(grep -c "^ERROR" /tmp/leg.log || true); [ "$E" != "0" ] && { echo "LEGACY BUILD ERRORS: $E"; grep "^ERROR" /tmp/leg.log | head -5; }
 echo "--- polyfill conformance ---";  node bench/polyfill-conformance.cjs 2>&1 | tail -2
 echo "--- playback speed engine (src/speed) ---"; node bench/speed-engine-test.cjs 2>/dev/null | tail -1
+echo "--- SponsorBlock labels ---";   node bench/sponsorblock-labels-test.cjs 2>&1 | tail -2
 echo "--- launcher URL cases ---";    node bench/launch-test.cjs 2>&1 | tail -2
 echo "--- bundle smoke (webOS 3) ---"; node bench/smoke.cjs dist/webOSUserScripts/userScript.js legacy 2>&1 | tail -2
 echo "--- adblock filters (webOS 3) ---"; node bench/adblock-test.cjs dist/webOSUserScripts/userScript.js legacy 2>&1 | tail -2
+echo "--- force video codec (webOS 3) ---"; node bench/force-codec-test.cjs dist/webOSUserScripts/userScript.js 2>&1 | tail -2
 echo "--- screensaver stall nudge (webOS 3) ---"; node bench/screensaver-test.cjs dist/webOSUserScripts/userScript.js 2>&1 | tail -1
 echo "--- modern build smoke (webOS 23+) ---"
-npx webpack --mode=production --env modern > /tmp/mod.log 2>&1
+$WEBPACK --mode=production --env modern > /tmp/mod.log 2>&1
 ME=$(grep -c "^ERROR" /tmp/mod.log || true); [ "$ME" != "0" ] && { echo "MODERN BUILD ERRORS: $ME"; grep "^ERROR" /tmp/mod.log | head -3; }
 node bench/modern-smoke.cjs dist/webOSUserScripts/userScript.js 2>&1 | tail -1
 echo "--- playback speed 1080p cap (webOS 23+) ---"; node bench/speed-cap-test.cjs dist/webOSUserScripts/userScript.js 2>&1 | tail -1
@@ -32,7 +35,7 @@ echo "--- memory: 70 visits, nothing piles up (webOS 22+ build) ---"; node bench
 echo "--- stylesheets: none comes and goes per video (webOS 22+ build) ---"; node bench/stylesheet-churn-test.cjs dist/webOSUserScripts/userScript.js modern 2>&1 | tail -1
 echo "--- comments fix: retries skip unchanged stylesheets (webOS 22+ build) ---"; node bench/comments-fix-test.cjs dist/webOSUserScripts/userScript.js modern 2>&1 | tail -1
 echo "--- SponsorBlock: one observer while the progress bar is missing (webOS 22+ build) ---"; node bench/sponsorblock-bar-test.cjs dist/webOSUserScripts/userScript.js modern 2>&1 | tail -1
-npx webpack --mode=production > /dev/null 2>&1   # back to legacy for the rest
+$WEBPACK --mode=production > /dev/null 2>&1   # back to legacy for the rest
 echo "--- new features (logo/live/guide/panel) ---"; node bench/new-features-test.cjs dist/webOSUserScripts/userScript.js 2>&1 | tail -1
 echo "--- DeArrow (webOS 3 build) ---"; node bench/dearrow-test.cjs dist/webOSUserScripts/userScript.js legacy 2>&1 | tail -1
 echo "--- feature dependencies ---";        node bench/dependency-test.cjs dist/webOSUserScripts/userScript.js 2>&1 | tail -1
@@ -55,10 +58,10 @@ echo "--- comments fix: retries skip unchanged stylesheets (webOS 3 build) ---";
 echo "--- SponsorBlock: one observer while the progress bar is missing (webOS 3 build) ---"; node bench/sponsorblock-bar-test.cjs dist/webOSUserScripts/userScript.js legacy 2>&1 | tail -1
 echo "--- JSON hook perf (webOS 3) ---"; node bench/hook-bench.cjs dist/webOSUserScripts/userScript.js legacy "$LABEL" 2>&1 | grep -v "^JSON:"
 echo "--- perf_mon build (--env perf) ---"
-npx webpack --mode=production --env perf > /tmp/perf.log 2>&1
+$WEBPACK --mode=production --env perf > /tmp/perf.log 2>&1
 PE=$(grep -c "^ERROR" /tmp/perf.log || true); [ "$PE" != "0" ] && { echo "PERF BUILD ERRORS: $PE"; grep -A3 "^ERROR" /tmp/perf.log | head -8; }
 node bench/perfmon-test.cjs dist/webOSUserScripts/userScript.js legacy 2>&1 | tail -2
-npx webpack --mode=production > /dev/null 2>&1   # leave dist as the normal build
+$WEBPACK --mode=production > /dev/null 2>&1   # leave dist as the normal build
 trap - ERR
 if [ "$FAILED" != 0 ]; then echo "==================== $FAILED step(s) FAILED ===================="; exit 1; fi
 echo "==================== all passed ===================="

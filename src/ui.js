@@ -1,5 +1,6 @@
 import { clockModes, dearrowThumbnailFallbacks, dearrowTitleFormats, logoStyles, pauseScreensaverDelays, thumbnailQualityModes, videoCodecModes } from './config.js';
 import { titleFormattingSupported } from './dearrow/index.js';
+import { previewCoverAvailable } from './preview-cover.js';
 import { configAddChangeListener, configRemoveChangeListener, configRead, configWrite, configGetDesc, segmentTypes, configGetDefault, shortcutActions, sbModes, sbModesHighlight, forcePreviewModes } from './config.js';
 import './ui.css';
 import { addStyle } from './styles.js';
@@ -759,6 +760,10 @@ function createOptionsPanel() {
   	  createConfigCheckbox('removeBlackBorders')
     ];
 
+    if (previewCoverAvailable) {
+        playerUITweaks.push(createConfigCheckbox('clearPreviewCover'));
+    }
+
     if (getWebOSVersion() <= 4) {
         playerUITweaks.push(createConfigCheckbox('enableLegacyEmojiFix'));
     }
@@ -932,31 +937,46 @@ async function skipChapter(direction = 'next') {
 
   const totalDuration = video.duration;
   const currentTime = video.currentTime;
-  let totalWidth = 0;
-  const chapters = [];
 
-  // 1. Single DOM pass: extract valid chapters and calculate total width
-  for (let i = 0; i < chapterEls.length; i++) {
-      const el = chapterEls[i];
-      if (el.getAttribute('idomkey')?.startsWith('chapter-')) {
-          const width = parseFloat(el.style.width || '0');
-          totalWidth += width;
-          chapters.push(width);
-      }
+  // Prefer exact chapter start times from the bar renderer's own data
+  // (upstream 0.8.6 b2 #225; marker widths can be minutes off on long videos).
+  const starts = [];
+  const barRenderer = document.querySelector('ytlr-multi-markers-player-bar-renderer');
+  const dataChapters = barRenderer && barRenderer.__instance && barRenderer.__instance.props &&
+    barRenderer.__instance.props.data && barRenderer.__instance.props.data.chapters;
+  if (Array.isArray(dataChapters)) {
+    for (let i = 0; i < dataChapters.length; i++) {
+      const s = dataChapters[i] ? Number(dataChapters[i].start) : NaN;
+      if (isFinite(s) && s >= 0) starts.push(s);
+    }
   }
 
-  if (totalWidth === 0) return;
+  // Fallback to marker widths when renderer data is absent.
+  if (starts.length === 0) {
+    let totalWidth = 0;
+    const widths = [];
+    for (let i = 0; i < chapterEls.length; i++) {
+      const el = chapterEls[i];
+      if (el.getAttribute('idomkey')?.startsWith('chapter-')) {
+        const width = parseFloat(el.style.width || '0');
+        totalWidth += width;
+        widths.push(width);
+      }
+    }
+    if (totalWidth === 0) return;
+    let accumulatedWidth = 0;
+    for (let i = 0; i < widths.length; i++) {
+      starts.push((accumulatedWidth / totalWidth) * totalDuration);
+      accumulatedWidth += widths[i];
+    }
+  }
 
   let targetTime = -1;
   let currentChapterStart = 0;
   let prevChapterStart = 0;
-  let accumulatedWidth = 0;
 
-  // 2. Find target using cached values
-  for (let i = 0; i < chapters.length; i++) {
-      const width = chapters[i];
-      const startTimestamp = (accumulatedWidth / totalWidth) * totalDuration;
-      accumulatedWidth += width;
+  for (let i = 0; i < starts.length; i++) {
+      const startTimestamp = starts[i];
 
       if (direction === 'next') {
         if (startTimestamp > currentTime + 1) {
@@ -964,11 +984,9 @@ async function skipChapter(direction = 'next') {
             break;
         }
       } else if (currentTime >= startTimestamp) {
-        // Prev logic
         prevChapterStart = currentChapterStart;
         currentChapterStart = startTimestamp;
       } else {
-        // Passed current time
         break;
       }
   }

@@ -732,6 +732,8 @@ async function resolveQuality(videoId, onScreen) {
   const check = onScreen ? imageExists : headExists;
   for (let i = 0; i < PROBE_LADDER.length; i++) {
     const rank = PROBE_LADDER[i];
+    // Intentional sequential walk high-to-low, stopping at the first rung that exists.
+    // eslint-disable-next-line no-await-in-loop
     if (await check(buildUrl(videoId, QUALITY_NAMES[rank]))) return rank;
     if (!enabled) break;
   }
