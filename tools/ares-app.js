@@ -14,6 +14,6 @@ const target = cmd === 'install' ? (built[0] ?? ipk(names.aresOutput)) : names.i
 process.exit(
   spawnSync(normalize(`./node_modules/.bin/ares-${cmd}`), [target, ...rest], {
     stdio: 'inherit',
-    shell: true
+    shell: process.platform === 'win32'
   }).status ?? 0
 );

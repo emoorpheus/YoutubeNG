@@ -1,6 +1,6 @@
 {
   "name": "youtube-next-gen",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "YouTube Next-Gen for LG webOS TV",
   "homepage": "https://github.com/emoorpheus/YoutubeNG",
   "repository": {
@@ -46,7 +46,7 @@
     "@types/eslint": "^9.6.1",
     "@types/eslint-config-prettier": "^6.11.3",
     "@types/node": "^24.10.1",
-    "@webos-tools/cli": "^3.2.1",
+    "@webos-tools/cli": "^3.2.6",
     "babel-loader": "^10.0.0",
     "copy-webpack-plugin": "^13.0.0",
     "cssnano": "^7.1.2",
