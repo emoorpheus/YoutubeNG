@@ -6,6 +6,34 @@ Until the first GitHub release, 1.0.0, test builds are numbered 1.0.0 pre-releas
 
 - Repository chores and test-plan backlog (see `docs/ROADMAP.md`).
 
+## 1.2.0
+
+Full audit resolution: critical playback/SponsorBlock fixes, unified `JSON.parse` registry, modular UI refactor, hardened CI/dependencies, and expanded headless test coverage:
+
+- **Shorts + Playback Speed:** ignores app-synthesized Yellow keep-alive keypresses (`SYNTHETIC_KEY_FLAG`) so watching Shorts no longer cycles playback speed every 30 s.
+- **Force Max Quality:** compares active quality against the player's highest available level (`QUALITY_ORDER`) instead of matching all standard resolutions down to `tiny`.
+- **SponsorBlock:** guards unknown/`exclusive_access` category colors before reading config (prevents crash on full-video labels), implements real mute/unmute handling for `enableMutedSegments` (restores prior mute state on exit/seek/ended/destroy), switches manual skip from a hardcoded 500 ms timer to the seek watchdog (up to 10 s), passes an `AbortSignal` to `waitForChildAdd`, and refreshes the SponsorBlock popup on language changes.
+- **Unified `JSON.parse` registry (`src/hooks/json-parse.js`):** replaces four independent `JSON.parse` overrides with a single shared registry; decouples `math-letters.js` and `playlist-previews.js` from Ad Blocking so disabling Ad Blocking never breaks `force-codec.js`, Watch Later fixes, Unicode rendering, or the native Settings entry.
+- **Return YouTube Dislike:** scopes `AbortController` per attempt, clears request timeouts in `finally` (prevents stale timers aborting retries), wraps hash URL parsing in `try/catch`, and localizes updated `aria-label`.
+- **Black tile preview fix (`preview-cover`):** replaces dynamic `<style>` insertion/removal with a static `html.ytng-preview-probe` class toggle in `preview-cover.css`, eliminating full-page style churn and OLED `<head>` observer wakes.
+- **Gating & safety:** stops `playback-speed.js` from mutating `Object.prototype` (`hookRateAssignments`), stops the 1 s bind timer once bound, gates hooks on `enablePlaybackSpeed`, and gates `json-stringify.ts` (`isInlinePlaybackNoAd`) on `enableAdBlock`.
+- **Selectors & UI refactor:** centralizes fragile YouTube TV selectors in `src/yt-selectors.js`, adds structural-first shelf/button matching in `adblock.js`, and splits monolithic `src/ui.js` into flat `src/ui-styles.js`, `src/ui-actions.js`, `src/ui-panel.js`, `src/ui-shortcuts.js`, and `src/ui.js`.
+- **Cleanup, polish & security:** deletes unused `src/yt-fixes.js`, fixes post-boot appending in `src/styles.js`, migrates `seek_15_*` shortcut keys to `seek_5_*` with backwards-compatible upgrade, clarifies the Red blackout-overlay shortcut in docs, fixes TypeScript null-safety (`app_api/index.ts`, `custom-event-target.ts`, `hooks/fetch.ts`), adds `npm run type-check` and SHA-pinned Actions to CI/release workflows, restricts `shell: true` in `tools/ares-app.js` to Windows, updates `@webos-tools/cli` to `^3.2.6` and runs `npm audit fix` (58 → 25 build-only advisories), and adds 6 new headless tests to `bench/run-all.sh`.
+
+### Русский
+
+Полное исправление замечаний аудита: критические фиксы воспроизведения и SponsorBlock, единый реестр `JSON.parse`, модульный рефакторинг UI, усиление CI/тестов и обновление зависимостей:
+
+- **Shorts и скорость воспроизведения:** игнорирование синтетических нажатий жёлтой кнопки (`SYNTHETIC_KEY_FLAG`), чтобы просмотр Shorts не переключал скорость каждые 30 с.
+- **Максимальное качество (Force Max Quality):** сравнение текущего качества с максимальным доступным уровнем плеера (`QUALITY_ORDER`) вместо совпадения со всеми стандартными разрешениями вплоть до `tiny`.
+- **SponsorBlock:** защита от обращения к отсутствующим ключам цвета (устранён вылет на `exclusive_access` и неизвестных категориях), полноценная обработка сегментов с выключением звука (`enableMutedSegments`, восстановление состояния звука при выходе/перемотке/окончании/очистке), перевод ручного пропуска с таймера 500 мс на сторожевой таймер перемотки (до 10 с), отмена ожидания `<video>` через `AbortSignal` и обновление всплывающего окна SponsorBlock при смене языка.
+- **Единый реестр `JSON.parse` (`src/hooks/json-parse.js`):** вместо четырёх независимых перехватов используется один общий реестр; `math-letters.js` и `playlist-previews.js` вынесены из-под переключателя AdBlock, чтобы отключение блокировки рекламы не ломало `force-codec.js`, фикс плейлистов, Unicode-буквы и пункт настроек.
+- **Return YouTube Dislike:** отдельный `AbortController` на каждую попытку, гарантированная очистка таймаута в `finally`, защита разбора `location.hash` через `try/catch` и локализация `aria-label`.
+- **Фикс чёрных превью плиток (`preview-cover`):** динамическое добавление/удаление `<style>` заменено на статический класс `html.ytng-preview-probe` в `preview-cover.css` без лишних пересчётов стилей и срабатываний наблюдателя OLED.
+- **Условный запуск и безопасность:** удалена мутация `Object.prototype` (`hookRateAssignments`) в `playback-speed.js`, остановлен 1-секундный опрос после привязки плеера, хуки gated на `enablePlaybackSpeed`, а `json-stringify.ts` — на `enableAdBlock`.
+- **Селекторы и модульность UI:** селекторы YouTube TV вынесены в `src/yt-selectors.js`, добавлены структурные проверки в `adblock.js`, а монолитный `src/ui.js` разбит на `src/ui-styles.js`, `src/ui-actions.js`, `src/ui-panel.js`, `src/ui-shortcuts.js` и координатор `src/ui.js`.
+- **Очистка, тесты и безопасность:** удалён неиспользуемый `src/yt-fixes.js`, исправлено добавление стилей в `src/styles.js`, выполнена миграция `seek_15_*` → `seek_5_*` с сохранением совместимости, уточнено описание красной кнопки в документации, исправлены ошибки TypeScript (`app_api/index.ts`, `custom-event-target.ts`, `hooks/fetch.ts`), добавлен `npm run type-check` и фиксация Actions по SHA в CI, обновлён `@webos-tools/cli` до `^3.2.6` (уязвимости сборки: 58 → 25), добавлены 6 новых тестов в `bench/run-all.sh`.
+
 ## 1.1.0
 
 Upstream 0.8.6 fixes, OLED preview fix, Russian dislike formatting, and build/CI hardening:
