@@ -54,10 +54,10 @@ function staticOptions() {
     }
   }
   return entries.map(({ key, text }) => {
-    const def = /default:\s*(.+?)(?:,\s*(?:desc:|\n)|,?\s*\}\]|\s*$)/m.exec(text);
+    const def = /default:[ \t]*([^\n,]+)/.exec(text);
     const desc = /desc:\s*'((?:[^'\\]|\\.)*)'/.exec(text) || /desc:\s*"((?:[^"\\]|\\.)*)"/.exec(text);
     if (!def || !desc) throw new Error(`cannot parse option ${key}`);
-    let value = def[1].trim().replace(/,$/, '');
+    let value = def[1].trim().replace(/\}\s*\]$/, '').trim();
     if (value === "isEnglishUI ? 'title_case' : 'disable'") value = "'title_case' (English UI), 'disable' otherwise";
     return { key, def: value, desc: desc[1].replace(/\\(['"])/g, '$1') };
   });
