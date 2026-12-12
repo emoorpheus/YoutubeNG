@@ -1,6 +1,7 @@
 name: Build & Test
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -23,6 +24,7 @@ jobs:
       - run: npm run lint
       - run: npm run type-check
       - run: npm run i18n:check
+      - run: npm run docs:config:check
       # Both builds and the headless suite; ends with "all passed" or fails.
       - run: bash bench/run-all.sh ci
       - run: npm run package:all

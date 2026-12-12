@@ -20,6 +20,8 @@
     "package:all": "node tools/package-all.cjs",
     "i18n:check": "node tools/i18n.cjs check",
     "i18n:template": "node tools/i18n.cjs template",
+    "docs:config": "node tools/config-doc.cjs",
+    "docs:config:check": "node tools/config-doc.cjs --check",
     "deploy": "node tools/ares-app.js install",
     "inspect": "node tools/ares-app.js inspect",
     "launch": "node tools/ares-app.js launch",

@@ -157,6 +157,7 @@ Outputs will be placed into the `dist/` directory:
 
 ## 💡 Notes & Details
 
+- **All settings**: every option, its default and allowed values are listed in [docs/configuration.md](docs/configuration.md).
 - **Independent Session**: YouTube Next-Gen uses dedicated local storage separate from the stock YouTube app. You will need to log into your Google Account once on first launch.
 - **Remote YouTube Button**: The physical "YouTube" button on LG remotes is hardcoded to the stock app. You can pin YouTube Next-Gen to your LG webOS Home launcher bar or use custom launcher tools like Hearth.
 - **Privacy & Safety**: YouTube Next-Gen sends zero user data or telemetry to third parties. All network calls go strictly to YouTube, SponsorBlock, and Return YouTube Dislike public APIs. See [SECURITY.md](SECURITY.md).
