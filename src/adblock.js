@@ -2,10 +2,9 @@ import { configGetAll, configAddChangeListener } from './config';
 import { isShortsPage } from './utils';
 import { getWebOSVersion } from './webos-utils';
 import { FetchRegistry } from './hooks';
+import { registerJsonParseHook, unregisterJsonParseHook } from './hooks/json-parse.js';
 import { upgradeResponseThumbnails, thumbnailHookRequired } from './thumbnail-quality.js';
 import { applyDeArrow } from './dearrow/index.js';
-import { MATH_LETTERS_APPLY, plainMathLetters } from './math-letters.js';
-import { dropPlaylistRowPreviews } from './playlist-previews.js';
 
 const DEBUG = false;
 const EMOJI_DEBUG = false; 
@@ -182,7 +181,6 @@ const SCHEMA_REGISTRY = {
   }
 };
 
-let origParse = JSON.parse;
 let isHooked = false;
 
 // --- CORE FUNCTIONS ---
@@ -439,40 +437,21 @@ function logSchemaMiss(data, textLength) {
   }
 }
 
-function hookedParse(text, reviver) {
-  // Guards ordered cheapest-first. YouTube parses thousands of small blobs
-  // (localStorage reads, config, per-tile metadata) and none of them can be a
-  // filterable response, so those calls must cost as close to nothing as
-  // possible on top of the native parse.
-  if (!text || text.length < 500) {
-    return origParse.call(this, text, reviver);
-  }
-  if (MATH_LETTERS_APPLY && typeof text === 'string') {
-    text = plainMathLetters(text);
-  }
-  if (!anyFilterEnabled) {
-    const plain = origParse.call(this, text, reviver);
-    if (plain && typeof plain === 'object' && !Array.isArray(plain)) {
-      dropPlaylistRowPreviews(plain);
-    }
-    return plain;
-  }
-
-  const data = origParse.call(this, text, reviver);
-  if (!data || typeof data !== 'object') return data;
+function onParsedResponse(data, text) {
+  if (!anyFilterEnabled) return;
   if (
     data.responseContext === undefined &&
     data.playerResponse === undefined &&
     data.continuationContents === undefined
   )
-    return data;
-  if (data.botguardData) return data;
+    return;
+  if (data.botguardData) return;
 
   try {
     const responseType = detectResponseType(data);
     const needsContentFiltering = cfgNeedsContentFiltering;
 
-    if (isShortsPage() && responseType && IGNORE_ON_SHORTS.has(responseType)) return data;
+    if (isShortsPage() && responseType && IGNORE_ON_SHORTS.has(responseType)) return;
 
     if (FORCE_FALLBACK) {
       if (DEBUG) debugLog('FORCE_FALLBACK active. Using fallback filters.');
@@ -493,8 +472,6 @@ function hookedParse(text, reviver) {
       // settings are off, and its search is depth-bounded.
       removeBlockedNavEntries(data, cfgFlags.removeGlobalShorts, cfgFlags.removeLiveVideos);
     }
-
-    if (!Array.isArray(data)) dropPlaylistRowPreviews(data);
 
     // Thumbnail rewriting runs after filtering, so shelves and ad slots that
     // were just removed are never rewritten, and it reuses the responseType
@@ -518,7 +495,6 @@ function hookedParse(text, reviver) {
   } catch (e) {
     if (DEBUG) console.error('[AdBlock] Error during filtering:', e);
   }
-  return data;
 }
 
 function detectResponseType(data) {
@@ -851,6 +827,29 @@ function hasGuestPromptRenderer(item, hideGuestPrompts) {
   return hideGuestPrompts && (item.feedNudgeRenderer || item.alertWithActionsRenderer);
 }
 
+function isTopLiveGamesShelf(shelf) {
+  if (!shelf) return false;
+  const targetId = shelf.targetId || shelf.id || '';
+  if (typeof targetId === 'string' && /top[-_]?live[-_]?games/i.test(targetId)) return true;
+  const browseId = shelf.endpoint?.browseEndpoint?.browseId;
+  if (browseId === 'FEtopics_live_gaming' || browseId === 'UCOpNcN46UbXVtpKMrmU4Abg') return true;
+  return getShelfTitleOptimized(shelf) === UI_STRINGS.TOP_LIVE_GAMES_TITLE;
+}
+
+function isMostRelevantShelf(shelf) {
+  if (!shelf) return false;
+  const targetId = shelf.targetId || shelf.id || '';
+  if (typeof targetId === 'string' && /most[-_]?relevant/i.test(targetId)) return true;
+  return getShelfTitleOptimized(shelf) === UI_STRINGS.MOST_RELEVANT_TITLE;
+}
+
+function isGuestPromptButton(item) {
+  const btn = item.gridButtonRenderer;
+  if (!btn) return false;
+  if (btn.navigationEndpoint?.signInEndpoint || btn.onSelectCommand?.startSignInCommand) return true;
+  return btn.title?.runs?.[0]?.text === UI_STRINGS.GUEST_PROMPT_TEXT;
+}
+
 function processSectionListOptimized(contents, config, needsContentFiltering, contextName = '') {
   if (!Array.isArray(contents) || contents.length === 0) return;
   const { enableAdBlock, removeGlobalShorts, removeTopLiveGames, removeMostRelevant, hideGuestPrompts, enableLegacyEmojiFix } = config;
@@ -865,10 +864,9 @@ function processSectionListOptimized(contents, config, needsContentFiltering, co
       const shelf = item.shelfRenderer;
       if (removeGlobalShorts && shelf.tvhtml5ShelfRendererType === YT_CONSTANTS.SHELF_TYPE_SHORTS) keepItem = false;
       else if (removeGlobalShorts || removeTopLiveGames || removeMostRelevant) {
-        const title = getShelfTitleOptimized(shelf);
-        if (removeGlobalShorts && title === UI_STRINGS.SHORTS_TITLE) keepItem = false;
-        else if (removeTopLiveGames && title === UI_STRINGS.TOP_LIVE_GAMES_TITLE) keepItem = false;
-        else if (removeMostRelevant && title === UI_STRINGS.MOST_RELEVANT_TITLE) keepItem = false;
+        if (removeGlobalShorts && getShelfTitleOptimized(shelf) === UI_STRINGS.SHORTS_TITLE) keepItem = false;
+        else if (removeTopLiveGames && isTopLiveGamesShelf(shelf)) keepItem = false;
+        else if (removeMostRelevant && isMostRelevantShelf(shelf)) keepItem = false;
       }
       if (keepItem && shelf.content) {
         // skipEmoji: the `findAndProcessText(item, 20)` below walks this whole
@@ -926,7 +924,7 @@ function filterItemsOptimized(items, config, needsContentFiltering, skipEmoji) {
 
     if (needsContentFiltering) {
       if (hasAdRenderer(item, enableAdBlock) || isReelAd(item, enableAdBlock) || hasGuestPromptRenderer(item, hideGuestPrompts)) keep = false;
-      else if (hideGuestPrompts && item.gridButtonRenderer?.title?.runs?.[0]?.text === UI_STRINGS.GUEST_PROMPT_TEXT) keep = false;
+      else if (hideGuestPrompts && isGuestPromptButton(item)) keep = false;
     }
 
     if (keep && removeGlobalShorts) {
@@ -1062,18 +1060,15 @@ export function initAdblock() {
   if (isHooked) return;
   if (DEBUG) console.info('[AdBlock] Initializing hybrid hook (Debug Mode: ' + DEBUG + ')');
 
-  origParse = JSON.parse;
-  // Assigned directly rather than wrapped in a forwarding closure: that
-  // wrapper added a call frame to every JSON.parse in the app.
-  JSON.parse = hookedParse;
+  registerJsonParseHook('adblock', onParsedResponse, 500);
   isHooked = true;
 }
 
 export function destroyAdblock() {
   if (!isHooked) return;
-  if (DEBUG) console.info('[AdBlock] Restoring JSON.parse');
-  
-  JSON.parse = origParse;
+  if (DEBUG) console.info('[AdBlock] Removing JSON.parse hook');
+
+  unregisterJsonParseHook('adblock');
   isHooked = false;
 }
 

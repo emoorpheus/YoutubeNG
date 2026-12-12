@@ -41,9 +41,11 @@ export class ResolveCommandRegistry {
       console.groupEnd();
     }
 
-    for (const [key, hook] of this.#cmds) {
-      if (key in command) {
-        return hook(this.#originalFn, command, extra);
+    if (command && typeof command === 'object') {
+      for (const [key, hook] of this.#cmds) {
+        if (key in command) {
+          return hook(this.#originalFn, command, extra);
+        }
       }
     }
 
@@ -77,6 +79,7 @@ export class ResolveCommandRegistry {
       target &&
       typeof target === 'function' &&
       'instance' in target &&
+      target.instance !== null &&
       typeof target.instance === 'object' &&
       typeof (target.instance as Record<string, unknown>).resolveCommand ===
         'function'
@@ -84,7 +87,7 @@ export class ResolveCommandRegistry {
   }
 
   private static findHookTarget() {
-    if (typeof window?._yttv !== 'object') return null;
+    if (!window?._yttv || typeof window._yttv !== 'object') return null;
 
     for (const key in window._yttv) {
       if (this.checkHookTarget(key)) {

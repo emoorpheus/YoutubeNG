@@ -79,6 +79,9 @@ class SponsorBlockHandler {
         this.lastNotifiedSegmentIndex = -1;
         this.hasPerformedChainSkip = false;
         this.skipSegments = [];
+        this.muteSegments = [];
+        this.activeMuteSegment = null;
+        this.wasMutedBeforeSegment = false;
         this.nextSegmentIndex = 0;
         this.nextSegmentStart = Infinity;
 
@@ -113,6 +116,7 @@ class SponsorBlockHandler {
 
         this._skipWatchdogTimer = null;
         this._videoWait = null;
+        this._videoWaitAbort = null;
         this._attrObserver = null;
         this._lastSyncSig = null;
 
@@ -252,12 +256,16 @@ class SponsorBlockHandler {
 
         if (!this.segments || this.segments.length === 0 || this.activeCategories.size === 0) {
             this.skipSegments = [];
+            this.muteSegments = [];
+            this._releaseMuteSegment();
             this.resetSegmentTracking();
             return;
         }
 
         this.skipSegments = [];
+        this.muteSegments = [];
         const config = configGetAll();
+        const allowMuted = !!config.enableMutedSegments;
 
         const len = this.segments.length;
         for (let i = 0; i < len; i++) {
@@ -267,6 +275,19 @@ class SponsorBlockHandler {
 
             const mode = config[CONFIG_MAPPING[seg.category]];
             if (!mode || mode === 'disable' || mode === 'seek_bar') continue;
+
+            if (seg.actionType === 'mute') {
+                if (allowMuted && mode === 'auto_skip') {
+                    this.muteSegments.push({
+                        start: seg.segment[0],
+                        end: seg.segment[1],
+                        category: seg.category,
+                        categoryName: this.getCategoryName(seg.category),
+                        originalIndex: i
+                    });
+                }
+                continue;
+            }
             if (seg.actionType && seg.actionType !== 'skip') continue;
 
             this.skipSegments.push({
@@ -278,7 +299,51 @@ class SponsorBlockHandler {
                 originalIndex: i
             });
         }
+        if (!allowMuted || this.muteSegments.length === 0) {
+            this._releaseMuteSegment();
+        }
         this.resetSegmentTracking();
+    }
+
+    _releaseMuteSegment() {
+        if (!this.activeMuteSegment) {
+            window.__sb_pending_unmute = false;
+            return;
+        }
+        if (this.video) {
+            try { this.video.muted = this.wasMutedBeforeSegment; } catch { /* ignore */ }
+        }
+        this.activeMuteSegment = null;
+        this.wasMutedBeforeSegment = false;
+        window.__sb_pending_unmute = false;
+    }
+
+    _syncMuteSegments(currentTime) {
+        if (!this.video || this.muteSegments.length === 0) {
+            if (this.activeMuteSegment) this._releaseMuteSegment();
+            return;
+        }
+        let hit = null;
+        for (let i = 0; i < this.muteSegments.length; i++) {
+            const seg = this.muteSegments[i];
+            if (currentTime >= seg.start && currentTime < seg.end) {
+                hit = seg;
+                break;
+            }
+        }
+        if (hit && !this.activeMuteSegment) {
+            this.wasMutedBeforeSegment = !!this.video.muted;
+            this.activeMuteSegment = hit;
+            window.__sb_pending_unmute = true;
+            this.video.muted = true;
+            this.requestAF(() => showNotification(`Muted ${hit.categoryName} segment`));
+        } else if (hit && this.activeMuteSegment && hit.originalIndex !== this.activeMuteSegment.originalIndex) {
+            this.activeMuteSegment = hit;
+            if (!this.video.muted) this.video.muted = true;
+            this.requestAF(() => showNotification(`Muted ${hit.categoryName} segment`));
+        } else if (!hit && this.activeMuteSegment) {
+            this._releaseMuteSegment();
+        }
     }
 
     toggleTimeListener(enable) {
@@ -326,7 +391,7 @@ class SponsorBlockHandler {
         }
 
         this.clearManualNotification();
-        this.toggleTimeListener(this.nextSegmentStart !== Infinity);
+        this.toggleTimeListener(this.nextSegmentStart !== Infinity || this.muteSegments.length > 0);
     }
 
     clearManualNotification() {
@@ -592,12 +657,22 @@ class SponsorBlockHandler {
         this.video = getVideo();
         if (!this.video) {
             if (!this._videoWait) {
+                const abortCtrl = HAS_ABORT_CONTROLLER ? new AbortController() : null;
+                this._videoWaitAbort = abortCtrl;
                 this._videoWait = waitForChildAdd(
-                    document.body, (n) => n instanceof HTMLVideoElement, false, null, 10000
+                    document.body,
+                    (n) => n instanceof HTMLVideoElement,
+                    false,
+                    abortCtrl ? abortCtrl.signal : null,
+                    10000
                 ).then(() => {
                     this._videoWait = null;
+                    this._videoWaitAbort = null;
                     if (!this.isDestroyed) this.start();
-                }).catch(() => { this._videoWait = null; });
+                }).catch(() => {
+                    this._videoWait = null;
+                    this._videoWaitAbort = null;
+                });
             }
             return;
         }
@@ -616,6 +691,7 @@ class SponsorBlockHandler {
             
             if (state === 0) { // ENDED
                 this.hasPerformedChainSkip = false;
+                this._releaseMuteSegment();
                 this.toggleTimeListener(false);
                 // FIX (replay): the end screen is about to tear down the player
                 // chrome. Invalidate the cached drawing context so a replay
@@ -664,6 +740,7 @@ class SponsorBlockHandler {
                 this.lastSkippedSegmentIndex = -1;
                 this.lastNotifiedSegmentIndex = -1;
                 this.resetSegmentTracking();
+                this._syncMuteSegments(this.video.currentTime);
                 // Only handle time update immediately if not paused
                 if (!this.video.paused) this.handleTimeUpdate(); 
             }
@@ -958,6 +1035,7 @@ class SponsorBlockHandler {
             const segment = this.segments[i];
             // A full-video label spans [0, 0] and would draw a zero-width bar.
             if (isFullVideoSegment(segment)) continue;
+            if (segment.actionType === 'mute' && !config.enableMutedSegments) continue;
             const isHighlight = segment.category === 'poi_highlight';
 
             if (isHighlight) {
@@ -1144,13 +1222,15 @@ class SponsorBlockHandler {
             }
         }
 
-        if (this.skipSegments.length === 0) {
-            this.toggleTimeListener(false);
-            return;
-        }
         if (this.isDestroyed || !this.video || this.video.seeking || this.video.readyState === 0) return;
 
         const currentTime = this.video.currentTime;
+        this._syncMuteSegments(currentTime);
+
+        if (this.skipSegments.length === 0) {
+            if (this.muteSegments.length === 0) this.toggleTimeListener(false);
+            return;
+        }
 
         if (this.currentManualSegment) {
             if (currentTime < this.currentManualSegment.start || currentTime >= this.currentManualSegment.end) {
@@ -1308,24 +1388,7 @@ class SponsorBlockHandler {
             }
         }
 
-        this.nextSegmentIndex = segmentIdx + 1;
-        // Re-find next index properly via binary search just to be safe after a skip
-        const targetSegIdx = this.findSegmentAtTime(jumpTarget);
-        
-        if (targetSegIdx !== -1) {
-            // We landed exactly inside a manual segment (or another adjacent segment)
-            this.nextSegmentIndex = targetSegIdx;
-            this.nextSegmentStart = this.skipSegments[targetSegIdx].start;
-        } else {
-            // No immediate segment, look for the next upcoming one
-            this.nextSegmentIndex = this.findNextSegmentIndex(jumpTarget);
-            if (this.nextSegmentIndex < this.skipSegments.length) {
-                this.nextSegmentStart = this.skipSegments[this.nextSegmentIndex].start;
-            } else {
-                this.nextSegmentStart = Infinity;
-                this.toggleTimeListener(false);
-            }
-        }
+        this._advanceTrackingTo(jumpTarget);
 
         this.requestAF(() => {
             const uniqueNames = [...new Set(skippedCategories)];
@@ -1378,18 +1441,35 @@ class SponsorBlockHandler {
     return true;
     }
 
+    _advanceTrackingTo(targetTime) {
+        const targetSegIdx = this.findSegmentAtTime(targetTime);
+        if (targetSegIdx !== -1) {
+            this.nextSegmentIndex = targetSegIdx;
+            this.nextSegmentStart = this.skipSegments[targetSegIdx].start;
+        } else {
+            this.nextSegmentIndex = this.findNextSegmentIndex(targetTime);
+            if (this.nextSegmentIndex < this.skipSegments.length) {
+                this.nextSegmentStart = this.skipSegments[this.nextSegmentIndex].start;
+            } else {
+                this.nextSegmentStart = Infinity;
+                if (this.muteSegments.length === 0) this.toggleTimeListener(false);
+            }
+        }
+    }
+
     handleBlueButton() {
         if (this.currentManualSegment) {
             if (this.video) {
+                const target = this.currentManualSegment.end;
                 this.isSkipping = true;
                 this.lastSkipTime = this.video.currentTime;
-                this.video.currentTime = this.currentManualSegment.end;
+                this._armSkipWatchdog();
+                this.video.currentTime = target;
 
                 this.clearManualNotification();
+                this._advanceTrackingTo(target);
 
                 this.requestAF(() => showNotification('Skipped Segment'));
-
-                setTimeout(() => { this.isSkipping = false; }, 500);
                 return true;
             }
         }
@@ -1476,7 +1556,12 @@ class SponsorBlockHandler {
         this.boundChainSkipRetry = null;
         this.chainSkipVideo = null;
 
-        window.__sb_pending_unmute = false;
+        this._releaseMuteSegment();
+
+        if (this._videoWaitAbort) {
+            this._videoWaitAbort.abort();
+            this._videoWaitAbort = null;
+        }
 
         if (this.abortController) {
             this.abortController.abort();
@@ -1519,6 +1604,7 @@ class SponsorBlockHandler {
 
         this.segments = [];
         this.skipSegments = [];
+        this.muteSegments = [];
         this.video = null;
         this.progressBar = null;
         this.tempWhitelistIndex = -1;

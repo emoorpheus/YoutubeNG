@@ -94,8 +94,8 @@ export const shortcutActions = {
   chapter_skip: 'Skip to Next Chapter',
   chapter_skip_prev: 'Skip to Previous Chapter',
   sb_skip_prev: 'Skip to Last SponsorBlock Segment',
-  seek_15_fwd: 'Fast Forward (Burst)',
-  seek_15_back: 'Rewind (Burst)',
+  seek_5_fwd: 'Fast Forward (Burst)',
+  seek_5_back: 'Rewind (Burst)',
   play_pause: 'Play/Pause',
   toggle_subs: 'Toggle Subtitles',
   toggle_comments: 'Toggle Comments',
@@ -208,9 +208,17 @@ const configOptions = new Map([
   ['firstRunHintShown', { default: false, desc: 'First-launch hint shown' }]
 ]);
 
+// Migrate legacy seek_15_* shortcut keys (which actually seek 5s per press).
+const upgradeShortcutValue = (v) =>
+  v === 'seek_15_fwd' ? 'seek_5_fwd' : v === 'seek_15_back' ? 'seek_5_back' : v;
+
 // Register shortcut keys 0-9
 for (let i = 0; i < 10; i++) {
-  configOptions.set(`shortcut_key_${i}`, { default: i === 5 ? 'chapter_skip' : 'none', desc: `Key ${i} Action` });
+  configOptions.set(`shortcut_key_${i}`, {
+    default: i === 5 ? 'chapter_skip' : 'none',
+    desc: `Key ${i} Action`,
+    upgrade: upgradeShortcutValue
+  });
 }
 
 // Register shortcut keys Red, Green, Blue
@@ -220,7 +228,11 @@ const COLOR_ACTIONS = { red: 'Red Button Action', green: 'Green Button Action', 
     if (color === 'red') def = 'oled_toggle';
     if (color === 'green') def = 'config_menu';
     if (color === 'blue') def = 'sb_manual_skip';
-    configOptions.set(`shortcut_key_${color}`, { default: def, desc: COLOR_ACTIONS[color] });
+    configOptions.set(`shortcut_key_${color}`, {
+      default: def,
+      desc: COLOR_ACTIONS[color],
+      upgrade: upgradeShortcutValue
+    });
 });
 
 for (const [key, value] of Object.entries(segmentTypes)) {

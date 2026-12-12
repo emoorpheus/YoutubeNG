@@ -45,15 +45,16 @@ function paints(el) {
   );
 }
 
+const PROBE_CLASS = 'ytng-preview-probe';
+
 /** Hit-test decoration too, without changing the pointer target of any user event. */
 function previewStack(x, y) {
-  const probe = document.createElement('style');
-  probe.textContent = '* { pointer-events: auto !important; }';
-  document.head.appendChild(probe);
+  const root = document.documentElement;
+  root.classList.add(PROBE_CLASS);
   try {
     return document.elementsFromPoint(x, y);
   } finally {
-    probe.remove();
+    root.classList.remove(PROBE_CLASS);
   }
 }
 

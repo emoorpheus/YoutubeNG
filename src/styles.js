@@ -7,13 +7,23 @@
 const pending = [];
 const atImports = [];
 let style = null;
+let written = false;
 
-/** Writes every queued stylesheet into the element. */
+/** Writes every queued stylesheet into the element (appends if called post-boot). */
 function writePending() {
-  // An @import only counts before every other rule of the sheet.
-  style.textContent = atImports.join('') + pending.join('');
+  const newCss = pending.join('');
+  const newImports = atImports.join('');
   pending.length = 0;
   atImports.length = 0;
+  if (!written) {
+    // An @import only counts before every other rule of the sheet.
+    style.textContent = newImports + newCss;
+    written = true;
+    return;
+  }
+  if (newImports || newCss) {
+    style.textContent = newImports + style.textContent + newCss;
+  }
 }
 
 /**

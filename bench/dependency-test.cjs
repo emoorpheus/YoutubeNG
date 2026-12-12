@@ -67,15 +67,13 @@ setTimeout(() => {
     t('ads NOT filtered with Ad Blocking off', items.length === 2, 'items ' + items.length);
   }
 
-  // --- Both off: hook should come off entirely ---
+  // --- Both off: adblock hook unregisters while independent hooks remain intact ---
   {
-    const { win } = boot({ enableAdBlock: false, enableLegacyEmojiFix: false,
+    const { win, NS } = boot({ enableAdBlock: false, enableLegacyEmojiFix: false,
                            hideGuestSignInPrompts: false, hideEndcards: false });
-    // settings-entry.js keeps its own always-on wrapper (one length check on
-    // the hot path); what must come off is the adblock filter hook.
-    const parseSrc = win.JSON.parse.toString();
-    t('JSON.parse: adblock hook off when nothing needs it',
-      parseSrc.indexOf('native code') !== -1 || parseSrc.indexOf('settingCategoryCollectionRenderer') !== -1);
+    const out = win.JSON.parse(emojiPayload(NS));
+    const items = shelfOf(out).content.horizontalListRenderer.items;
+    t('ads NOT filtered when Ad Blocking and emoji fix are off', items.length === 2, 'items ' + items.length);
   }
 
   // --- Ad Blocking ON: everything works as before ---

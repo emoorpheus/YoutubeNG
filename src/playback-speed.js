@@ -1,8 +1,9 @@
 import { AudioEngine } from './speed/audio-engine.js';
 import { installMseHook, isSupportedSpeed, SUPPORTED_SPEEDS } from './speed/mse-hook.js';
+import { registerJsonParseHook, unregisterJsonParseHook } from './hooks/json-parse.js';
 import { showNotification } from './notifications.js';
-import { configRead } from './config.js';
-import { SELECTORS } from './utils.js';
+import { configRead, configAddChangeListener } from './config.js';
+import { SELECTORS, SYNTHETIC_KEY_FLAG } from './utils.js';
 import { setQualityCappedBySpeed } from './speed-cap.js';
 
 export const SPEED_BUTTON_TYPE = 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPEED_BUTTON';
@@ -41,6 +42,26 @@ export function enableSpeedButton(response) {
 }
 
 export function installSpeedButtonPatch(win, isOn) {
+  if (typeof window !== 'undefined' && win === window) {
+    registerJsonParseHook(
+      'speed-button',
+      (r) => {
+        if (
+          (r.transportControls ||
+            (r.playerOverlays &&
+              r.playerOverlays.playerOverlayRenderer &&
+              r.playerOverlays.playerOverlayRenderer.transportControls)) &&
+          isOn()
+        ) {
+          enableSpeedButton(r);
+        }
+      },
+      500
+    );
+    return () => {
+      unregisterJsonParseHook('speed-button');
+    };
+  }
   const json = win.JSON || JSON;
   const original = json.parse;
   const patched = function () {
@@ -88,35 +109,10 @@ export function enableNativeSpeedMenu(win) {
   };
 }
 
-export function hookRateAssignments(win, controller, now = () => Date.now()) {
-  const proto = (win.Object || Object).prototype;
-  const previous = Object.getOwnPropertyDescriptor(proto, 'setPlaybackRate');
-  Object.defineProperty(proto, 'setPlaybackRate', {
-    configurable: true,
-    enumerable: false,
-    get() {
-      return undefined;
-    },
-    set(fn) {
-      if (Object(this) !== this) return;
-      const plain =
-        Object.getPrototypeOf(this) === proto &&
-        !Object.hasOwn(this, 'constructor');
-      Object.defineProperty(this, 'setPlaybackRate', {
-        value:
-          plain && typeof fn === 'function'
-            ? wrapRate(fn, controller, now)
-            : fn,
-        writable: true,
-        configurable: true,
-        enumerable: true
-      });
-    }
-  });
-  return () => {
-    if (previous) Object.defineProperty(proto, 'setPlaybackRate', previous);
-    else delete proto.setPlaybackRate;
-  };
+// Direct player binding avoids mutating Object.prototype. Kept as a no-op
+// export only if called externally by older scripts/tests.
+export function hookRateAssignments() {
+  return () => {};
 }
 
 export function bindPlayerRate(player, controller, now = () => Date.now()) {
@@ -365,6 +361,9 @@ export function createSpeedController({ win, getPlayer, notify, configRead }) {
   }
 
   function handleKey(evt) {
+    // Ignore app-synthesized keep-alive / navigation keys (e.g. Shorts
+    // screensaver-fix sends Yellow every 30 s).
+    if (evt && evt[SYNTHETIC_KEY_FLAG]) return false;
     // NG's ui.js reads colour keys from charCode, the webOS docs from keyCode:
     // accept both.
     const code = evt.keyCode || evt.charCode;
@@ -423,21 +422,41 @@ export function installSpeedFeature(win, { notify, configRead: cfgRead, getPlaye
   });
 
   const restoreMenu = enableNativeSpeedMenu(win);
-  const restoreRateHook = hookRateAssignments(win, ctrl);
   const restoreButton = installSpeedButtonPatch(
     win,
     () => cfgRead('enablePlaybackSpeed') !== false
   );
-  const bindTimer =
-    typeof win.setInterval === 'function'
-      ? win.setInterval(() => bindPlayerRate(getPlayer(), ctrl), 1000)
-      : null;
+
+  let bindTimer = null;
+  const stopBindTimer = () => {
+    if (bindTimer !== null) {
+      win.clearInterval(bindTimer);
+      bindTimer = null;
+    }
+  };
+  const tryBindPlayer = () => {
+    const bound = bindPlayerRate(getPlayer(), ctrl);
+    if (bound) stopBindTimer();
+    return bound;
+  };
+  const startBindTimer = () => {
+    if (bindTimer !== null || typeof win.setInterval !== 'function') return;
+    if (tryBindPlayer()) return;
+    bindTimer = win.setInterval(tryBindPlayer, 1000);
+  };
+  startBindTimer();
+
+  const onPageUpdate = (evt) => {
+    if (evt && evt.detail && evt.detail.isWatch) startBindTimer();
+  };
+  win.addEventListener('ytng-page-update', onPageUpdate);
 
   // The next video (autoplay, a tile) keeps the speed but starts at the
   // quality YouTube picks, 2160p on a 4K TV: capped once it plays.
   const stateHandler = (evt) => {
     const detail = evt.detail;
     if (!detail || detail.state !== PLAYING) return;
+    tryBindPlayer();
     if (!(ctrl.getSpeed() > CAP_ABOVE)) return;
     const player = getPlayer();
     try {
@@ -457,11 +476,13 @@ export function installSpeedFeature(win, { notify, configRead: cfgRead, getPlaye
   return {
     controller: ctrl,
     uninstall() {
+      ctrl.releaseAudioSink();
+      setQualityCappedBySpeed(false);
       mseHook.uninstall();
       restoreMenu();
-      restoreRateHook();
       restoreButton();
-      if (bindTimer !== null) win.clearInterval(bindTimer);
+      stopBindTimer();
+      win.removeEventListener('ytng-page-update', onPageUpdate);
       win.removeEventListener('yt-player-state-change', stateHandler);
       win.document.removeEventListener('keydown', keyHandler, true);
       win.document.removeEventListener('keypress', keyHandler, true);
@@ -471,7 +492,9 @@ export function installSpeedFeature(win, { notify, configRead: cfgRead, getPlaye
 }
 
 export function initPlaybackSpeed() {
-  if (speedInstance || typeof window === 'undefined') return speedInstance;
+  if (typeof window === 'undefined') return null;
+  if (configRead('enablePlaybackSpeed') === false) return null;
+  if (speedInstance) return speedInstance;
   speedInstance = installSpeedFeature(window, {
     notify: showNotification,
     configRead,
@@ -483,12 +506,32 @@ export function initPlaybackSpeed() {
   return speedInstance;
 }
 
+export function destroyPlaybackSpeed() {
+  if (!speedInstance) return;
+  speedInstance.uninstall();
+  speedInstance = null;
+  if (typeof window !== 'undefined') window.ytngSpeed = null;
+}
+
 export function stepSpeed(direction) {
+  if (configRead('enablePlaybackSpeed') === false) {
+    showNotification('Playback speed is disabled in NG settings');
+    return;
+  }
   initPlaybackSpeed()?.controller?.step(direction);
 }
 
 export function resetSpeed() {
+  if (configRead('enablePlaybackSpeed') === false) {
+    showNotification('Playback speed is disabled in NG settings');
+    return;
+  }
   initPlaybackSpeed()?.controller?.reset();
 }
+
+configAddChangeListener('enablePlaybackSpeed', (evt) => {
+  if (evt && evt.detail && evt.detail.newValue === false) destroyPlaybackSpeed();
+  else initPlaybackSpeed();
+});
 
 initPlaybackSpeed();

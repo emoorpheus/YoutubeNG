@@ -311,5 +311,38 @@ console.log('\nturning an option on mid-video takes effect immediately');
   check('badge appears on the same data', css().indexOf('content:"Sponsor"') !== -1, css());
 }
 
+console.log('\nbadge colour handles unregistered categories without throwing');
+{
+  const source = fs
+    .readFileSync(SRC, 'utf8')
+    .replace(/^import[^;]+;$/gm, '')
+    .replace(/^export default new SponsorBlockLabels\(\);$/m, 'var __labels = new SponsorBlockLabels();')
+    .replace(/^export /gm, '');
+  const head = { children: [], appendChild(el) { el.parentNode = head; head.children.push(el); return el; } };
+  const strictCfg = { sbFullVideoLabel: true, sbShowTimeWithSkips: false };
+  const sandbox = {
+    console: { info: () => {}, warn: () => {}, log: () => {} },
+    parseInt, isNaN, Math, Number, String, Object, JSON,
+    t: (s) => s,
+    configRead: (k) => {
+      if (!(k in strictCfg)) throw new Error('tried to read unknown config key: ' + k);
+      return strictCfg[k];
+    },
+    segmentTypes: { sponsor: { color: '#00d400' }, selfpromo: { color: '#ffff00' } },
+    document: { head, createElement: () => new StyleEl() }
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox, { filename: 'sponsorblock-labels.js' });
+  eq('exclusive_access uses extra colour without throwing', sandbox.categoryColor('exclusive_access'), '#008a5c');
+  eq('unknown category falls back to default without throwing', sandbox.categoryColor('some_future_category'), '#00d400');
+  let threw = false;
+  try {
+    sandbox.__labels.update([seg('exclusive_access', 0, 0, 'full')], 600);
+  } catch { threw = true; }
+  eq('update() with exclusive_access does not throw', threw, false);
+  check('exclusive_access badge emitted', (head.children[0] ? head.children[0].textContent : '').indexOf('#008a5c') !== -1);
+}
+
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed === 0 ? 0 : 1);

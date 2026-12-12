@@ -7,6 +7,7 @@
 //
 // Ported from upstream youtube-webos 0.8.6-b3.
 import { getWebOSVersion } from './webos-utils.js';
+import { registerJsonTextHook } from './hooks/json-parse.js';
 
 // Every character of the block is a surrogate pair led by this unit.
 const LEAD = '\uD835';
@@ -40,4 +41,8 @@ export function plainMathLetters(text) {
     at = text.indexOf(LEAD, at + 1);
   }
   return last === 0 ? text : out + text.slice(last);
+}
+
+if (MATH_LETTERS_APPLY) {
+  registerJsonTextHook('math-letters', plainMathLetters, 500);
 }

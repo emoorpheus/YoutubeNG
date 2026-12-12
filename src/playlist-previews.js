@@ -5,6 +5,8 @@
 // (NicholasBly/youtube-webos#227; foxi69/youtube-webos 94efeb3).
 //
 // Ported from upstream youtube-webos 0.8.6-b2.
+import { registerJsonParseHook } from './hooks/json-parse.js';
+
 const PLAYLIST_ROWS_PATH = [
   'contents',
   'tvBrowseRenderer',
@@ -48,3 +50,9 @@ export function dropPlaylistRowPreviews(data) {
   }
   return dropped;
 }
+
+registerJsonParseHook('playlist-previews', (data) => {
+  if (Array.isArray(data)) return;
+  if (data.responseContext === undefined && data.continuationContents === undefined) return;
+  dropPlaylistRowPreviews(data);
+}, 500);

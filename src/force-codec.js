@@ -1,4 +1,5 @@
 import { configRead, configAddChangeListener } from './config.js';
+import { registerJsonParseHook, unregisterJsonParseHook } from './hooks/json-parse.js';
 import { showNotification } from './notifications.js';
 
 /**
@@ -91,7 +92,6 @@ let installed = false;
 
 let origIsTypeSupported = null;
 let origCanPlayType = null;
-let origParse = null;
 
 /**
  * Set when the current player response carries no rendition in the wanted
@@ -261,6 +261,18 @@ function declines(type) {
   return codec !== null && !allowsCodec(codec);
 }
 
+function onParsedResponse(out) {
+  if (mode === 'auto' || !out || typeof out !== 'object') return;
+  try {
+    if (out.streamingData) filterStreamingData(out.streamingData);
+    else if (out.playerResponse && out.playerResponse.streamingData) {
+      filterStreamingData(out.playerResponse.streamingData);
+    }
+  } catch {
+    // Filtering must never break a parse.
+  }
+}
+
 function installHooks() {
   if (installed) return;
   installed = true;
@@ -286,30 +298,6 @@ function installHooks() {
       return origCanPlayType.apply(this, arguments);
     };
   }
-
-  // 3. The server's offer. Guards are ordered cheapest-first: YouTube parses
-  //    thousands of small blobs and none of them can carry streamingData.
-  origParse = JSON.parse;
-  JSON.parse = function (text, reviver) {
-    // A streamingData response is tens of kilobytes, so the small blobs
-    // YouTube parses constantly are dismissed before the result is even looked
-    // at.
-    if (mode === 'auto' || typeof text !== 'string' || text.length < 1000) {
-      return origParse.call(this, text, reviver);
-    }
-
-    const out = origParse.call(this, text, reviver);
-    if (!out || typeof out !== 'object') return out;
-    try {
-      if (out.streamingData) filterStreamingData(out.streamingData);
-      else if (out.playerResponse && out.playerResponse.streamingData) {
-        filterStreamingData(out.playerResponse.streamingData);
-      }
-    } catch {
-      // Filtering must never break a parse.
-    }
-    return out;
-  };
 }
 
 /* ---------------------------------------------------------------- wiring --- */
@@ -327,6 +315,7 @@ function applyMode(interactive) {
   if (wanted === 'auto') {
     mode = 'auto';
     unsatisfiable = false;
+    unregisterJsonParseHook('force-codec');
     if (interactive) showNotification('Video codec: Auto — reload to apply');
     return;
   }
@@ -337,6 +326,7 @@ function applyMode(interactive) {
 
   if (PINNED_MODES.indexOf(wanted) !== -1 && !platformSupports(wanted)) {
     mode = 'auto';
+    unregisterJsonParseHook('force-codec');
     const label = wanted.toUpperCase();
     console.warn(`[ForceCodec] ${label} is not available through MSE on this device; leaving codec selection alone.`);
     if (interactive) showNotification(`${label} is not available on this TV — leaving codec on Auto`);
@@ -345,6 +335,8 @@ function applyMode(interactive) {
 
   mode = wanted;
   unsatisfiable = false;
+  // 3. The server's offer, registered on the shared JSON.parse hook registry.
+  registerJsonParseHook('force-codec', onParsedResponse, 1000);
   debugLog('mode set to', mode);
 
   if (interactive) {

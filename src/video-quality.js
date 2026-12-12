@@ -6,9 +6,9 @@ import { isQualityCappedBySpeed } from './speed-cap.js';
 
 const DEBUG = false;
 
-const TARGET_QUALITIES = new Set([
+const QUALITY_ORDER = [
   'highres', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium', 'small', 'tiny'
-]);
+];
 
 const IS_WEBOS_25 = isWebOS25();
 const QUALITY_KEY = 'yt-player-quality';
@@ -116,7 +116,20 @@ function isQualityAlreadyMax() {
   if (!player) return false;
   try {
     const currentQuality = player.getPlaybackQuality?.();
-    return TARGET_QUALITIES.has(currentQuality);
+    if (!currentQuality || currentQuality === 'unknown') return false;
+    const available = player.getAvailableQualityLevels?.();
+    if (Array.isArray(available) && available.length > 0) {
+      let bestRank = Infinity;
+      for (let i = 0; i < available.length; i++) {
+        const rank = QUALITY_ORDER.indexOf(available[i]);
+        if (rank !== -1 && rank < bestRank) bestRank = rank;
+      }
+      if (bestRank !== Infinity) {
+        const currentRank = QUALITY_ORDER.indexOf(currentQuality);
+        return currentRank !== -1 && currentRank <= bestRank;
+      }
+    }
+    return currentQuality === 'highres' || currentQuality === 'hd2160';
   } catch {
     return false;
   }

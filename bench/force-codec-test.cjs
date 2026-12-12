@@ -57,11 +57,22 @@ function load(setting, platform) {
     return platform(t) ? 'probably' : '';
   };
 
+  const registeredHooks = new Map();
+  const baseParse = JSON.parse.bind(JSON);
+  const hookedParse = function (text, reviver) {
+    const out = baseParse(text, reviver);
+    if (typeof text === 'string' && out && typeof out === 'object') {
+      registeredHooks.forEach((h) => {
+        if (text.length >= h.minLength) h.run(out, text);
+      });
+    }
+    return out;
+  };
   const sandbox = {
     console: { info: () => {}, warn: (m) => warnings.push(m), log: () => {} },
-    // Its own JSON, not the host's: the module hooks JSON.parse in place, so a
-    // shared object would leave every earlier test's hook in the chain.
-    JSON: { parse: JSON.parse.bind(JSON), stringify: JSON.stringify.bind(JSON) },
+    JSON: { parse: hookedParse, stringify: JSON.stringify.bind(JSON) },
+    registerJsonParseHook: (id, run, minLength = 500) => registeredHooks.set(id, { run, minLength }),
+    unregisterJsonParseHook: (id) => registeredHooks.delete(id),
     MediaSource,
     HTMLMediaElement,
     configRead: (key) => (key === 'forceVideoCodec' ? current : undefined),

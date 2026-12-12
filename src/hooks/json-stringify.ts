@@ -18,6 +18,9 @@
  * moved, so an InnerTube schema change degrades to "slower" rather than
  * "silently stops working".
  */
+import { configGetAll } from '../config';
+
+const cfgSnapshot = configGetAll();
 const originalStringify = JSON.stringify;
 const hasOwn = Object.prototype.hasOwnProperty;
 const MAX_DEPTH = 6;
@@ -49,6 +52,9 @@ function findCtx(root: any): any {
 }
 
 function stringify(value: any, replacer?: any, space?: any): string {
+  if (!cfgSnapshot.enableAdBlock) {
+    return originalStringify(value, replacer, space);
+  }
   let ctx = null;
   let had = false;
   let prev;

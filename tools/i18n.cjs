@@ -80,7 +80,7 @@ function scan() {
         for (const m of block[2].matchAll(/^\s*\w+:\s*'([^']*)'/gm)) add(m[1], file);
       }
     }
-    if (file === 'ui.js') {
+    if (file === 'ui.js' || file === 'ui-panel.js') {
       const tabs = code.match(/const tabs = \[([^\]]*)\]/);
       if (tabs) for (const m of tabs[1].matchAll(/'([^']*)'/g)) add(m[1], file);
     }

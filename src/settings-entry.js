@@ -17,6 +17,7 @@
  * green button and the number-key shortcuts keep working.
  */
 import { ResolveCommandRegistry } from './app_api/index';
+import { registerJsonParseHook } from './hooks/json-parse.js';
 import { t } from './i18n/index.js';
 import pictureUrl from './icons/settings-entry.png';
 
@@ -49,20 +50,15 @@ function addItem(data) {
   }
 }
 
-// Always installed (the item is always wanted), so the hot path has to stay
-// at one call frame and a length check: YouTube parses thousands of small
-// blobs, and the settings response is several kilobytes.
-const innerParse = JSON.parse;
-JSON.parse = function (text, reviver) {
-  if (typeof text !== 'string' || text.length < 1000) return innerParse.call(this, text, reviver);
-  const data = innerParse.call(this, text, reviver);
-  if (data && data.responseContext && Array.isArray(data.items) &&
+// Always registered through the shared JSON.parse hook registry so toggling
+// Ad Blocking never removes it.
+registerJsonParseHook('settings-entry', (data) => {
+  if (data.responseContext && Array.isArray(data.items) &&
       data.items[0] && data.items[0].settingCategoryCollectionRenderer) {
     try { addItem(data); }
     catch (e) { console.warn('[settings-entry] item not added:', e); }
   }
-  return data;
-};
+}, 1000);
 
 ResolveCommandRegistry.getInstance()
   .then((registry) => registry.setHook(COMMAND, () => {

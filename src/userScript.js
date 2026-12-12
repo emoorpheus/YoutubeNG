@@ -6,7 +6,10 @@ import 'whatwg-fetch';
 import './polyfills.js';
 import './domrect-polyfill';
 import './start-screen.js'; // YouTube's start-up screen grown into the app's
-// Wraps JSON.parse: has to come before adblock.js, see the file header.
+// Registers the shared JSON.parse hook before consumers run.
+import './hooks/json-parse.js';
+import './math-letters.js'; // U+1D400-1D7FF -> plain letters on webOS 5+, independent of AdBlock
+import './playlist-previews.js'; // stop full-screen background previews in playlists, independent of AdBlock
 import './settings-entry.js'; // "YouTube Next-Gen" item in YouTube's Settings screen
 import './playback-speed.js';
 import './adblock.js';

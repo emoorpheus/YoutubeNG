@@ -11,3 +11,6 @@ html body canvas.ytng-preview-cover,
 html body svg.ytng-preview-cover {
   opacity: 0 !important;
 }
+html.ytng-preview-probe * {
+  pointer-events: auto !important;
+}

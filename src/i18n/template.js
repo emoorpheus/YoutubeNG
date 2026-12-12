@@ -120,6 +120,8 @@ export default {
     'Avoid AV1': 'Avoid AV1',
     // force-codec.js
     'Video codec: Auto — reload to apply': 'Video codec: Auto — reload to apply',
+    // playback-speed.js
+    'Playback speed is disabled in NG settings': 'Playback speed is disabled in NG settings',
     // return-dislike.js
     'Dislikes': 'Dislikes',
     // settings-entry.js
@@ -129,7 +131,7 @@ export default {
     'Highlight available: Press Blue to jump': 'Highlight available: Press Blue to jump',
     'Jumped to Highlight': 'Jumped to Highlight',
     'Skipped Segment': 'Skipped Segment',
-    // ui.js
+    // ui-actions.js
     'Loading chapters...': 'Loading chapters...',
     'No chapters found': 'No chapters found',
     'Subtitles: OFF': 'Subtitles: OFF',
@@ -138,12 +140,8 @@ export default {
     'Save Button Unavailable': 'Save Button Unavailable',
     'OLED Mode Deactivated': 'OLED Mode Deactivated',
     'OLED Mode Activated': 'OLED Mode Activated',
-    'Cannot refresh on player pages': 'Cannot refresh on player pages',
-    'No previous segment found': 'No previous segment found',
-    'SponsorBlock not loaded': 'SponsorBlock not loaded',
-    'No action available': 'No action available',
+    // ui-panel.js
     'Sponsor segments skipping - https://sponsor.ajay.app': 'Sponsor segments skipping - https://sponsor.ajay.app',
-    'Random frame: a frame DeArrow picks from the video. Start, middle and end frames: YouTube\'s own.': 'Random frame: a frame DeArrow picks from the video. Start, middle and end frames: YouTube\'s own.',
     'Crowdsourced titles and thumbnails, in place of clickbait - https://dearrow.ajay.app': 'Crowdsourced titles and thumbnails, in place of clickbait - https://dearrow.ajay.app',
     'Adjusts opacity of black background underneath videos (Requires OLED-care mode)': 'Adjusts opacity of black background underneath videos (Requires OLED-care mode)',
     'Forces the video thumbnail preview on/off on app load': 'Forces the video thumbnail preview on/off on app load',
@@ -156,6 +154,11 @@ export default {
     'Main': 'Main',
     'Shortcuts': 'Shortcuts',
     'UI Tweaks': 'UI Tweaks',
+    // ui-shortcuts.js
+    'Cannot refresh on player pages': 'Cannot refresh on player pages',
+    'No previous segment found': 'No previous segment found',
+    'SponsorBlock not loaded': 'SponsorBlock not loaded',
+    'No action available': 'No action available',
     // video-quality.js
     'Video quality upgraded to high quality': 'Video quality upgraded to high quality',
     // welcome.js
@@ -164,6 +167,7 @@ export default {
     'If your remote has colour buttons, the green one opens them straight away.': 'If your remote has colour buttons, the green one opens them straight away.',
     'Got it': 'Got it',
     // Built at runtime (not found by the scan)
+    'Random frame: a frame DeArrow picks from the video. Start, middle and end frames: YouTube\'s own.': 'Random frame: a frame DeArrow picks from the video. Start, middle and end frames: YouTube\'s own.',
     'Interaction': 'Interaction',
     'Unpaid/Self Promotion': 'Unpaid/Self Promotion',
     'Self Promo': 'Self Promo',
@@ -179,7 +183,6 @@ export default {
     'Comments Unavailable': 'Comments Unavailable',
     'Playing': 'Playing',
     'Paused': 'Paused',
-    'Playback speed is disabled in NG settings': 'Playback speed is disabled in NG settings',
     'Playback speed is not supported on this TV': 'Playback speed is not supported on this TV',
     'Playback speed not available for this video': 'Playback speed not available for this video',
     'high quality': 'high quality',
@@ -199,6 +202,7 @@ export default {
     'Subtitles: ON ({text})': 'Subtitles: ON ({text})',
     'Skipped {n}s': 'Skipped {n}s',
     'Skipped {categories} segment': 'Skipped {categories} segment',
+    'Muted {category} segment': 'Muted {category} segment',
     'Skipped {categories}': 'Skipped {categories}',
     '{Category}: Press Blue to skip': '{Category}: Press Blue to skip',
     'Seeked to {category}': 'Seeked to {category}',

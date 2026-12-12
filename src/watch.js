@@ -1,5 +1,6 @@
 import { configRead, configAddChangeListener, configRemoveChangeListener } from './config';
 import { debounce } from './utils';
+import { OVERLAY_DIALOG_SELECTOR } from './yt-selectors.js';
 import './watch.css';
 
 // Display Time in UI: the time, or the date and time ('time' / 'datetime'), in
@@ -124,7 +125,7 @@ class Watch {
     }
 
     if (!this._cachedOverlay || !this._cachedOverlay.isConnected) {
-        this._cachedOverlay = document.querySelector('.AmQJbe');
+        this._cachedOverlay = document.querySelector(OVERLAY_DIALOG_SELECTOR);
     }
 
     const isHybridFocused = this._cachedPlayer.getAttribute('hybridnavfocusable') === 'true';

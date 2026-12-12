@@ -1,4 +1,5 @@
 import { t } from './i18n/index.js';
+import { configRead, configAddChangeListener, segmentTypes } from './config.js';
 import './sponsorblock-ui.css';
 // Bundled rather than fetched from raw.githubusercontent.com at runtime.
 import sponsorBlockIcon from './icons/sponsorblock-icon.png';
@@ -6,8 +7,18 @@ import sponsorBlockIcon from './icons/sponsorblock-icon.png';
 class SponsorBlockUI {
     constructor() {
         this.popup = null;
+        this.subtitleEl = null;
+        this.lastSegments = [];
         this.visible = false;
-		this.hasSegments = false;
+        this.hasSegments = false;
+        configAddChangeListener('uiLanguage', () => {
+            if (this.subtitleEl) {
+                this.subtitleEl.textContent = t('This video has segments in the database!');
+            }
+            if (this.popup && this.lastSegments.length > 0) {
+                this.updateSegments(this.lastSegments);
+            }
+        });
     }
 
     formatTime(seconds) {
@@ -18,19 +29,12 @@ class SponsorBlockUI {
     }
 
     getSegmentColor(category) {
-        const colors = {
-            sponsor: '#00d400',
-            intro: '#00ffff',
-            outro: '#0202ed',
-            interaction: '#cc00ff',
-            selfpromo: '#ffff00',
-            musicofftopic: '#ff9900',
-            preview: '#008fd6',
-            filler: '#7300FF',
-            poi_highlight: '#ff1684',
-            hook: '#395699'
-        };
-        return colors[category] || '#777';
+        if (segmentTypes[category]) {
+            const configured = configRead(`${category}Color`);
+            if (configured) return configured;
+            return segmentTypes[category].color;
+        }
+        return '#777';
     }
 
     getCategoryName(category) {
@@ -77,6 +81,7 @@ class SponsorBlockUI {
         const subtitle = document.createElement('div');
         subtitle.className = 'sb-header-subtitle';
         subtitle.textContent = t('This video has segments in the database!');
+        this.subtitleEl = subtitle;
         
         header.appendChild(titleRow);
         header.appendChild(subtitle);
@@ -94,17 +99,18 @@ class SponsorBlockUI {
 
     updateSegments(segments) {
         if (!this.popup) this.createPopup();
+        this.lastSegments = Array.isArray(segments) ? segments : [];
         const container = this.popup.querySelector('.sb-list-container');
         container.textContent = '';
-		
-        this.hasSegments = segments && segments.length > 0;
+
+        this.hasSegments = this.lastSegments.length > 0;
         if (!this.hasSegments) {
             this.popup.classList.remove('visible');
-			return;
-		}
+            return;
+        }
 
         // Sort segments chronologically by start time
-        const sortedSegments = [...segments].sort((a, b) => a.segment[0] - b.segment[0]);
+        const sortedSegments = [...this.lastSegments].sort((a, b) => a.segment[0] - b.segment[0]);
 
         sortedSegments.forEach(segment => {
             const row = document.createElement('div');

@@ -167,21 +167,22 @@ class ReturnYouTubeDislike {
         return;
     }
     
+    const controller = HAS_ABORT_CONTROLLER ? new AbortController() : null;
     if (HAS_ABORT_CONTROLLER) {
         if (this.abortController) this.abortController.abort();
-        this.abortController = new AbortController();
+        this.abortController = controller;
     }
-    
+
     let timeoutId = null;
     try {
       const fetchOptions = {};
-      if (HAS_ABORT_CONTROLLER && this.abortController) fetchOptions.signal = this.abortController.signal;
-      
+      if (controller) fetchOptions.signal = controller.signal;
+
       const response = await Promise.race([
         fetch(`https://returnyoutubedislikeapi.com/votes?videoId=${encodeURIComponent(this.videoID)}`, fetchOptions),
         new Promise((_, reject) => {
           timeoutId = setTimeout(() => {
-            if (HAS_ABORT_CONTROLLER && this.abortController) this.abortController.abort();
+            if (controller) controller.abort();
             reject(new Error('Timeout'));
           }, 8000);
         })
@@ -216,7 +217,8 @@ class ReturnYouTubeDislike {
         }, delay, 'rydRetry');
       }
     } finally {
-      if (HAS_ABORT_CONTROLLER) this.abortController = null;
+      if (timeoutId !== null) clearTimeout(timeoutId);
+      if (controller && this.abortController === controller) this.abortController = null;
     }
   }
 
@@ -234,7 +236,7 @@ class ReturnYouTubeDislike {
     if (valueElement.textContent === text) return;
     valueElement.textContent = text;
     if (this.dislikeFactoidElement) {
-      this.dislikeFactoidElement.setAttribute('aria-label', `${text} Dislikes`);
+      this.dislikeFactoidElement.setAttribute('aria-label', `${text} ${t('Dislikes')}`);
       this.compensateHeaderGrowth(this.dislikeFactoidElement.parentElement);
     }
   }
@@ -823,7 +825,13 @@ if (typeof window !== 'undefined') {
   const handleHashChange = () => {
     const urlStr = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
     if (!urlStr) { cleanup(); return; }
-    const url = new URL(urlStr, location.href);
+    let url;
+    try {
+      url = new URL(urlStr, location.href);
+    } catch {
+      cleanup();
+      return;
+    }
     if (url.pathname !== '/watch' || !url.searchParams.get('v')) { cleanup(); return; }
 
     if (!window.returnYouTubeDislike || window.returnYouTubeDislike.videoID !== url.searchParams.get('v')) {

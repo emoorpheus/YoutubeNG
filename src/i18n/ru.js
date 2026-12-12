@@ -193,6 +193,7 @@ export default {
     'Subtitles: ON ({text})': 'Субтитры: вкл. ({text})',
     'Skipped {n}s': 'Перемотка {n} с',
     'Skipped {categories} segment': 'Пропущено: {categories}',
+    'Muted {category} segment': 'Заглушён фрагмент: {category}',
     'Skipped {categories}': 'Пропущено: {categories}',
     '{Category}: Press Blue to skip': '{Category}: синяя кнопка — пропустить',
     'Seeked to {category}': 'Переход: {category}',

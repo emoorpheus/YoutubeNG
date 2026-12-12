@@ -31,7 +31,9 @@
  * and may change in a future YouTube update.
  */
 
-const CLOSE_CLASSES = ['frHKed', 'xmQAdc'];
+import { COMMENTS_CLOSE_CLASSES, COMMENTS_PANEL_SELECTOR } from './yt-selectors.js';
+
+const CLOSE_CLASSES = COMMENTS_CLOSE_CLASSES;
 const FALLBACK_CSS =
   'ytlr-animated-overlay.frHKed .AmQJbe, ytlr-animated-overlay.frHKed .AmQJbe * { display: revert !important; }';
 const MAX_SCANS = 3;           // focus-triggered scans
@@ -134,7 +136,7 @@ function applyFix(fromStartup) {
 // Run when focus first lands inside any side panel (comments, description,
 // etc.). They all share the same overlay + closing class, and a panel always
 // opens before it can close, so the override is in place before it's needed.
-const PANEL_SELECTOR = '.AmQJbe, ytlr-engagement-panel-section-list-renderer';
+const PANEL_SELECTOR = COMMENTS_PANEL_SELECTOR;
 function onFocusIn(e) {
   if (foundRules || scans >= MAX_SCANS) {
     document.removeEventListener('focusin', onFocusIn, true);

@@ -150,9 +150,11 @@ export function contrastColor(hex) {
 }
 
 export function categoryColor(category) {
-  const configured = configRead(`${category}Color`);
-  if (configured) return safeColor(configured, '#00d400');
-  if (segmentTypes[category]) return safeColor(segmentTypes[category].color, '#00d400');
+  if (segmentTypes[category]) {
+    const configured = configRead(`${category}Color`);
+    if (configured) return safeColor(configured, '#00d400');
+    return safeColor(segmentTypes[category].color, '#00d400');
+  }
   if (EXTRA_FULL_CATEGORIES[category]) return EXTRA_FULL_CATEGORIES[category].color;
   return '#00d400';
 }
