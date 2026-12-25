@@ -2,7 +2,7 @@ import sha256 from 'tiny-sha256';
 import { configAddChangeListener, configRemoveChangeListener, segmentTypes, configGetAll } from './config';
 import { showNotification } from './notifications.js';
 import sponsorBlockUI from './Sponsorblock-UI.js';
-import sponsorBlockLabels, { isFullVideoSegment } from './sponsorblock-labels.js';
+import sponsorBlockLabels, { isFullVideoSegment, safeColor } from './sponsorblock-labels.js';
 import { isLegacyWebOS } from './webos-utils.js';
 import { getVideo, waitForChildAdd } from './utils.js';
 import './sponsorblock.css';
@@ -1019,7 +1019,7 @@ class SponsorBlockHandler {
         // mid-video invalidates the hash and forces a redraw (§5b fix).
         let colorSig = '';
         for (const k in segmentTypes) colorSig += config[`${k}Color`] || '';
-        const overlayHash = `${duration}_${this.activeCategories.size}_${this.segments.length}_${config.sbMode_highlight}_${colorSig}`;
+        const overlayHash = `${duration}_${this.activeCategories.size}_${this.segments.length}_${config.sbMode_highlight}_${!!config.enableMutedSegments}_${colorSig}`;
         if (overlayHash === this.lastOverlayHash && this.overlay && this.overlay.isConnected) {
             return;
         }
@@ -1051,19 +1051,13 @@ class SponsorBlockHandler {
            const div = document.createElement('div');
 
             const colorKey = isHighlight ? 'poi_highlightColor' : `${segment.category}Color`;
-            const color = config[colorKey] || segmentTypes[segment.category]?.color || '#00d400';
-
-            div.style.backgroundColor = color;
-            div.style.position = 'absolute';
-            div.style.height = '100%';
-            div.style.top = '0';
+            const fallbackColor = segmentTypes[segment.category]?.color || '#00d400';
+            const color = safeColor(config[colorKey] || fallbackColor, fallbackColor);
 
             const left = (start / duration) * 100;
             const zIndex = isHighlight ? '2001' : '2000';
 
             div.className = isHighlight ? 'previewbar highlight' : 'previewbar';
-            div.style.left = `${left}%`;
-            div.style.zIndex = isHighlight ? '2001' : '2000';
 
             if (isHighlight) {
                 div.style.cssText = `background-color: ${color}; position: absolute; height: 100%; top: 0; left: ${left}%; z-index: ${zIndex};`;
@@ -1288,7 +1282,7 @@ class SponsorBlockHandler {
                      this.nextSegmentStart = this.skipSegments[this.nextSegmentIndex].start;
                  } else {
                      this.nextSegmentStart = Infinity;
-                     this.toggleTimeListener(false);
+                     if (this.muteSegments.length === 0) this.toggleTimeListener(false);
                  }
             }
             this.tempWhitelistIndex = -1;
@@ -1485,40 +1479,61 @@ class SponsorBlockHandler {
         }
 
         const tryFetch = async (url) => {
-            if (this.isDestroyed) return null;
+            if (this.isDestroyed) return { ok: true, data: null };
 
+            let timedOut = false;
             try {
                 const fetchURL = `${url}/skipSegments/${hashPrefix}?categories=${FETCH_CATEGORIES}&actionTypes=${FETCH_ACTION_TYPES}`;
 
-
                 let res;
                 if (HAS_ABORT_CONTROLLER) {
-                    this.abortController = new AbortController();
-                    const timeoutId = setTimeout(() => this.abortController.abort(), SPONSORBLOCK_CONFIG.timeout);
+                    const controller = new AbortController();
+                    this.abortController = controller;
+                    const timeoutId = setTimeout(() => {
+                        timedOut = true;
+                        controller.abort();
+                    }, SPONSORBLOCK_CONFIG.timeout);
                     try {
-                        res = await fetch(fetchURL, { signal: this.abortController.signal });
+                        res = await fetch(fetchURL, { signal: controller.signal });
                     } finally {
                         clearTimeout(timeoutId);
+                        if (this.abortController === controller) {
+                            this.abortController = null;
+                        }
                     }
                 } else {
-                    res = await Promise.race([
-                        fetch(fetchURL),
-                        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), SPONSORBLOCK_CONFIG.timeout))
-                    ]);
+                    let timeoutId = null;
+                    try {
+                        res = await Promise.race([
+                            fetch(fetchURL),
+                            new Promise((_, reject) => {
+                                timeoutId = setTimeout(() => {
+                                    timedOut = true;
+                                    reject(new Error('timeout'));
+                                }, SPONSORBLOCK_CONFIG.timeout);
+                            })
+                        ]);
+                    } finally {
+                        if (timeoutId !== null) clearTimeout(timeoutId);
+                    }
                 }
 
-                return res.ok ? await res.json() : null;
+                if (res.status === 404) return { ok: true, data: null };
+                if (res.ok) return { ok: true, data: await res.json() };
+                return { ok: false, data: null };
             } catch (e) {
-                if (!this.isDestroyed && e.name !== 'AbortError') {
-                    this.log('warn', 'Fetch attempt failed:', e.message);
+                if (this.isDestroyed || (e && e.name === 'AbortError' && !timedOut)) {
+                    return { ok: true, data: null };
                 }
-                return null;
+                this.log('warn', 'Fetch attempt failed:', e && e.message);
+                return { ok: false, data: null };
             }
         };
 
-        let res = await tryFetch(SPONSORBLOCK_CONFIG.primaryAPI);
-        if (!res) res = await tryFetch(SPONSORBLOCK_CONFIG.fallbackAPI);
-        return res;
+        const primary = await tryFetch(SPONSORBLOCK_CONFIG.primaryAPI);
+        if (primary.ok || this.isDestroyed) return primary.data;
+        const fallback = await tryFetch(SPONSORBLOCK_CONFIG.fallbackAPI);
+        return fallback.data;
     }
 
     addEvent(elem, type, handler) {
@@ -1619,6 +1634,7 @@ class SponsorBlockHandler {
 if (typeof window !== 'undefined') {
     if (window.__ytng_sb_init) {
         window.removeEventListener('hashchange', window.__ytng_sb_init);
+        configRemoveChangeListener('enableSponsorBlock', window.__ytng_sb_init);
     }
 
     window.sponsorblock = null;
@@ -1662,10 +1678,15 @@ if (typeof window !== 'undefined') {
 
     window.__ytng_sb_init = initSB;
     window.addEventListener('hashchange', initSB);
+    configAddChangeListener('enableSponsorBlock', initSB);
 
     if (document.readyState !== 'loading') {
         setTimeout(initSB, 500);
     } else {
-        window.addEventListener('load', () => setTimeout(initSB, 500), { once: true });
+        const onLoad = () => {
+            window.removeEventListener('load', onLoad);
+            setTimeout(initSB, 500);
+        };
+        window.addEventListener('load', onLoad);
     }
 }

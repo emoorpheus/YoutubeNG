@@ -310,6 +310,7 @@ class SponsorBlockLabels {
     if (!this.styleEl || !this.styleEl.isConnected) {
       this.styleEl = document.createElement('style');
       this.styleEl.id = 'sb-labels';
+      this.styleEl.setAttribute('data-ytng-own-style', '1');
       (document.head || document.documentElement).appendChild(this.styleEl);
     }
     this.styleEl.textContent = css;
