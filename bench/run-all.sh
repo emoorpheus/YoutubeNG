@@ -41,6 +41,12 @@ echo "--- unified JSON.parse registry & stringify gate (webOS 22+ build) ---"; n
 echo "--- playback speed synthetic key isolation & gating (webOS 22+ build) ---"; node bench/speed-synthetic-key-test.cjs dist/webOSUserScripts/userScript.js 2>&1 | tail -1
 echo "--- SponsorBlock muted segments & manual skip watchdog (webOS 22+ build) ---"; node bench/sponsorblock-mute-test.cjs dist/webOSUserScripts/userScript.js 2>&1 | tail -1
 echo "--- Return YouTube Dislike timeout/retry isolation ---"; node bench/return-dislike-retry-test.cjs 2>&1 | tail -1
+echo "--- video-quality navigation with forceHighResVideo off (webOS 22+ build) ---"; node bench/video-quality-nav-test.cjs dist/webOSUserScripts/userScript.js modern 2>&1 | tail -1
+echo "--- UI actions & burst seek on Shorts (webOS 22+ build) ---"; node bench/ui-actions-shorts-test.cjs dist/webOSUserScripts/userScript.js modern 2>&1 | tail -1
+echo "--- SponsorBlock mute/toggle/fallback edges (webOS 22+ build) ---"; node bench/sponsorblock-edge-test.cjs dist/webOSUserScripts/userScript.js modern 2>&1 | tail -1
+echo "--- playback speed cleanup & Yellow key gating (webOS 22+ build) ---"; node bench/playback-speed-cleanup-test.cjs dist/webOSUserScripts/userScript.js modern 2>&1 | tail -1
+echo "--- OLED detached sheet GC & load listener lifecycle (webOS 22+ build) ---"; node bench/oled-churn-test.cjs dist/webOSUserScripts/userScript.js modern 2>&1 | tail -1
+echo "--- DeArrow stalled image timeout & late toBlob revocation (webOS 22+ build) ---"; node bench/dearrow-resilience-test.cjs dist/webOSUserScripts/userScript.js modern 2>&1 | tail -1
 $WEBPACK --mode=production > /dev/null 2>&1   # back to legacy for the rest
 echo "--- new features (logo/live/guide/panel) ---"; node bench/new-features-test.cjs dist/webOSUserScripts/userScript.js 2>&1 | tail -1
 echo "--- DeArrow (webOS 3 build) ---"; node bench/dearrow-test.cjs dist/webOSUserScripts/userScript.js legacy 2>&1 | tail -1
@@ -62,6 +68,10 @@ echo "--- memory: 70 visits, nothing piles up (webOS 3 build) ---"; node bench/l
 echo "--- stylesheets: none comes and goes per video (webOS 3 build) ---"; node bench/stylesheet-churn-test.cjs dist/webOSUserScripts/userScript.js legacy 2>&1 | tail -1
 echo "--- comments fix: retries skip unchanged stylesheets (webOS 3 build) ---"; node bench/comments-fix-test.cjs dist/webOSUserScripts/userScript.js legacy 2>&1 | tail -1
 echo "--- SponsorBlock: one observer while the progress bar is missing (webOS 3 build) ---"; node bench/sponsorblock-bar-test.cjs dist/webOSUserScripts/userScript.js legacy 2>&1 | tail -1
+echo "--- video-quality navigation with forceHighResVideo off (webOS 3 build) ---"; node bench/video-quality-nav-test.cjs dist/webOSUserScripts/userScript.js legacy 2>&1 | tail -1
+echo "--- UI actions & burst seek on Shorts (webOS 3 build) ---"; node bench/ui-actions-shorts-test.cjs dist/webOSUserScripts/userScript.js legacy 2>&1 | tail -1
+echo "--- SponsorBlock mute/toggle/fallback edges (webOS 3 build) ---"; node bench/sponsorblock-edge-test.cjs dist/webOSUserScripts/userScript.js legacy 2>&1 | tail -1
+echo "--- OLED detached sheet GC & load listener lifecycle (webOS 3 build) ---"; node bench/oled-churn-test.cjs dist/webOSUserScripts/userScript.js legacy 2>&1 | tail -1
 echo "--- JSON hook perf (webOS 3) ---"; node bench/hook-bench.cjs dist/webOSUserScripts/userScript.js legacy "$LABEL" 2>&1 | grep -v "^JSON:"
 echo "--- perf_mon build (--env perf) ---"
 $WEBPACK --mode=production --env perf > /tmp/perf.log 2>&1

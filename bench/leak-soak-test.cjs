@@ -53,11 +53,28 @@ const intervals = new Set();
 const { setInterval: si, clearInterval: ci } = win;
 win.setInterval = function (...a) { const h = si.apply(this, a); intervals.add(h); return h; };
 win.clearInterval = function (h) { intervals.delete(h); return ci.call(this, h); };
-let frames = 0;
+const pendingFrames = new Set();
 const raf = win.requestAnimationFrame;
-win.requestAnimationFrame = function (cb) { frames++; return raf.call(this, (t) => { frames--; cb(t); }); };
 const cancelRaf = win.cancelAnimationFrame;
+win.requestAnimationFrame = function (cb) {
+  let done = false;
+  let handle;
+  handle = raf.call(this, (t) => {
+    done = true;
+    pendingFrames.delete(handle);
+    cb(t);
+  });
+  if (!done) pendingFrames.add(handle);
+  return handle;
+};
+if (cancelRaf) {
+  win.cancelAnimationFrame = function (handle) {
+    pendingFrames.delete(handle);
+    return cancelRaf.call(this, handle);
+  };
+}
 const listeners = new Map();
+const onceWrappers = new WeakMap();
 const fnIds = new WeakMap();
 let nextFn = 1;
 const key = (type, fn, opt) => {
@@ -66,11 +83,40 @@ const key = (type, fn, opt) => {
 };
 const ET = win.EventTarget.prototype, add = ET.addEventListener, remove = ET.removeEventListener;
 ET.addEventListener = function (type, fn, opt) {
-  if (fn) { let s = listeners.get(this); if (!s) listeners.set(this, (s = new Set())); s.add(key(type, fn, opt)); }
+  if (!fn) return add.call(this, type, fn, opt);
+  const k = key(type, fn, opt);
+  let s = listeners.get(this);
+  if (!s) listeners.set(this, (s = new Set()));
+  if (opt && typeof opt === 'object' && opt.once) {
+    if (s.has(k)) return undefined;
+    let wm = onceWrappers.get(this);
+    if (!wm) onceWrappers.set(this, (wm = new Map()));
+    const target = this;
+    const wrapped = function (...args) {
+      const curSet = listeners.get(target);
+      if (curSet) curSet.delete(k);
+      const curWm = onceWrappers.get(target);
+      if (curWm) curWm.delete(k);
+      return typeof fn === 'function' ? fn.apply(this, args) : fn.handleEvent.apply(fn, args);
+    };
+    s.add(k);
+    wm.set(k, wrapped);
+    return add.call(this, type, wrapped, opt);
+  }
+  s.add(k);
   return add.call(this, type, fn, opt);
 };
 ET.removeEventListener = function (type, fn, opt) {
-  const s = listeners.get(this); if (s && fn) s.delete(key(type, fn, opt));
+  if (!fn) return remove.call(this, type, fn, opt);
+  const k = key(type, fn, opt);
+  const s = listeners.get(this);
+  if (s) s.delete(k);
+  const wm = onceWrappers.get(this);
+  const wrapped = wm && wm.get(k);
+  if (wrapped) {
+    wm.delete(k);
+    return remove.call(this, type, wrapped, opt);
+  }
   return remove.call(this, type, fn, opt);
 };
 const observers = new Set();
@@ -168,7 +214,7 @@ function count() {
   }
   return { 'listeners on window': c.window, 'listeners on document': c.document, 'listeners on <body>': c.body,
     'listeners on <video>': c.video, 'listeners elsewhere': c.elsewhere, intervals: intervals.size,
-    'MutationObservers': observers.size, 'pending frames': frames, 'DOM nodes': doc.getElementsByTagName('*').length,
+    'MutationObservers': observers.size, 'pending frames': pendingFrames.size, 'DOM nodes': doc.getElementsByTagName('*').length,
     heapKB: Math.round(process.memoryUsage().heapUsed / 1024) };
 }
 

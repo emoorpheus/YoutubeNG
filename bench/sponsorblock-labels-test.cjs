@@ -38,7 +38,8 @@ function near(name, actual, expected) {
 
 /** Minimal <style> stand-in; the module only ever touches one. */
 class StyleEl {
-  constructor() { this.textContent = ''; this.id = ''; this.parentNode = null; }
+  constructor() { this.textContent = ''; this.id = ''; this.parentNode = null; this.attrs = {}; }
+  setAttribute(k, v) { this.attrs[k] = v; }
   get isConnected() { return this.parentNode !== null; }
 }
 

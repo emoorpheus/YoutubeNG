@@ -13,6 +13,7 @@ const path = require('path');
 const vm = require('vm');
 
 const SRC = path.join(__dirname, '..', 'src', 'return-dislike.js');
+const SELECTORS_SRC = path.join(__dirname, '..', 'src', 'yt-selectors.js');
 
 let pass = 0, fail = 0;
 const check = (name, ok, extra) => {
@@ -20,6 +21,9 @@ const check = (name, ok, extra) => {
   else { fail++; console.log('FAIL ' + name + (extra !== undefined ? ' -- ' + extra : '')); }
 };
 
+const selectorsSource = fs
+  .readFileSync(SELECTORS_SRC, 'utf8')
+  .replace(/^export /gm, '');
 const source = fs
   .readFileSync(SRC, 'utf8')
   .replace(/^import[^;]+;$/gm, '')
@@ -38,6 +42,9 @@ const sandbox = {
   uiLanguage: () => 'ru',
   configRead: () => true,
   configAddChangeListener: () => {},
+  configRemoveChangeListener: () => {},
+  sendKey: () => {},
+  REMOTE_KEYS: { ENTER: { code: 13, key: 'Enter' } },
   SYNTHETIC_KEY_FLAG: '__ytngSynthetic',
   AbortController: class {
     constructor() { this.signal = { aborted: false }; }
@@ -83,7 +90,7 @@ const sandbox = {
 sandbox.window = sandbox;
 
 vm.createContext(sandbox);
-vm.runInContext(source + '\nvar __RYD = ReturnYouTubeDislike;', sandbox, { filename: 'return-dislike.js' });
+vm.runInContext(selectorsSource + '\nvar SELECTORS = DESCRIPTION_PANEL_SELECTORS;\n' + source + '\nvar __RYD = ReturnYouTubeDislike;', sandbox, { filename: 'return-dislike.js' });
 
 (async () => {
   const ryd = new sandbox.__RYD('abc123', true);
