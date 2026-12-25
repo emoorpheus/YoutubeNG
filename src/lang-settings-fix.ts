@@ -8,17 +8,24 @@ import {
 function getPrefsCookie() {
   const PREFIX = 'PREF=';
 
-  let str = document.cookie.split('; ').find((x) => x.startsWith(PREFIX));
+  const cookies = document.cookie.split(';');
+  let str: string | undefined;
+  for (let i = 0; i < cookies.length; i++) {
+    const part = cookies[i].trim();
+    if (part.startsWith(PREFIX)) {
+      str = part.slice(PREFIX.length);
+      break;
+    }
+  }
   if (!str) return new URLSearchParams();
 
-  str = str.slice(PREFIX.length);
   return new URLSearchParams(str);
 }
 
 const hook: ResolveCommandHook = function (resolveCommand, payload, extra) {
   const passthrough = () => {
     console.warn(
-      `[lang-settings-fix] Passing through due to payload mismatch."`
+      '[lang-settings-fix] Passing through due to payload mismatch.'
     );
     return resolveCommand(payload, extra);
   };
@@ -37,21 +44,30 @@ const hook: ResolveCommandHook = function (resolveCommand, payload, extra) {
   if (!Array.isArray(setClientSettingEndpoint.settingDatas))
     return passthrough();
 
-  const idx = setClientSettingEndpoint.settingDatas.findIndex(
-    (setting) => setting.clientSettingEnum?.item === 'I18N_LANGUAGE'
+  const settingDatas: unknown[] = setClientSettingEndpoint.settingDatas;
+
+  const idx = settingDatas.findIndex(
+    (setting) =>
+      !!setting &&
+      typeof setting === 'object' &&
+      (setting as { clientSettingEnum?: { item?: unknown } }).clientSettingEnum
+        ?.item === 'I18N_LANGUAGE'
   );
 
   if (idx === -1) return resolveCommand(payload, extra);
 
-  const setting = setClientSettingEndpoint.settingDatas[idx];
+  const setting = settingDatas[idx];
+  if (!setting || typeof setting !== 'object') return passthrough();
 
-  const lang = setting.stringValue;
+  const lang = (setting as { stringValue?: unknown }).stringValue;
+  if (typeof lang !== 'string' || lang.length === 0) return passthrough();
+
   const date = new Date();
   date.setFullYear(date.getFullYear() + 10);
 
   const prefs = getPrefsCookie();
   prefs.set('hl', lang);
-  document.cookie = `PREF=${prefs.toString()}; Domain=.youtube.com; expires=${date.toUTCString()};`;
+  document.cookie = `PREF=${prefs.toString()}; Domain=.youtube.com; Path=/; expires=${date.toUTCString()};`;
 
   resolveCommand({
     signalAction: {

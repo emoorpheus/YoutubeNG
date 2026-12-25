@@ -8,43 +8,20 @@ export type FetchTarget = Request | StringConvertible;
 
 let registry: FetchRegistry | null = null;
 
-type HookedType = 'request' | 'response';
-
-const isHookedType = (t: unknown): t is HookedType =>
-  t === 'request' || t === 'response';
-
-export interface RequestInfo {
+export interface FetchRequestInfo {
   url: URL;
   resource: FetchTarget;
   init?: RequestInit | undefined;
 }
 
-interface EventMap {
-  request: CustomEvent<RequestInfo>;
+type EventMap = {
+  request: CustomEvent<FetchRequestInfo>;
   response: CustomEvent<Response>;
-}
+};
 
 export class FetchRegistry extends CustomEventTarget<EventMap> {
   #originalFetch: typeof fetch;
   #fetchCount = 0;
-  #listeners: Record<HookedType, Set<unknown>> = {
-    request: new Set(),
-    response: new Set()
-  };
-
-  override addEventListener(type: any, callback: any, options?: any): void {
-    super.addEventListener(type, callback, options);
-    if (callback && isHookedType(type)) this.#listeners[type].add(callback);
-  }
-
-  override removeEventListener(
-    type: any,
-    callback: any,
-    options?: any
-  ): void {
-    super.removeEventListener(type, callback, options);
-    if (callback && isHookedType(type)) this.#listeners[type].delete(callback);
-  }
 
   private constructor() {
     super();
@@ -54,29 +31,38 @@ export class FetchRegistry extends CustomEventTarget<EventMap> {
   }
 
   static async #dumpBody(resource: Request | Response) {
-    if (
-      !resource?.constructor?.name ||
-      !['Request', 'Response'].includes(resource.constructor.name)
-    )
-      return null;
+    try {
+      const isFetchObject =
+        (typeof Request !== 'undefined' && resource instanceof Request) ||
+        (typeof Response !== 'undefined' && resource instanceof Response);
+      if (!isFetchObject) return null;
 
-    const blob = await resource.clone().blob();
-    if (!blob.size) return null;
+      const blob = await resource.clone().blob();
+      if (!blob.size) return null;
 
-    const fr = new FileReader();
+      const fr = new FileReader();
 
-    const res = new Promise<string | ArrayBuffer | null>((resolve) => {
-      fr.addEventListener('load', () => {
-        resolve(fr.result);
+      const res = new Promise<string | ArrayBuffer | null>((resolve) => {
+        fr.addEventListener('load', () => {
+          resolve(fr.result);
+        });
+        fr.addEventListener('error', () => {
+          resolve(null);
+        });
+        fr.addEventListener('abort', () => {
+          resolve(null);
+        });
       });
-    });
 
-    fr.readAsDataURL(blob);
+      fr.readAsDataURL(blob);
 
-    return res;
+      return await res;
+    } catch {
+      return null;
+    }
   }
 
-  #customFetch = async (
+  #customFetch = (
     resource: FetchTarget,
     init?: RequestInit
   ): Promise<Response> => {
@@ -85,71 +71,94 @@ export class FetchRegistry extends CustomEventTarget<EventMap> {
     // block off is the common case for most sessions.
     if (
       !window.__ytng_debug__ &&
-      this.#listeners.request.size === 0 &&
-      this.#listeners.response.size === 0
+      !this.hasListeners('request') &&
+      !this.hasListeners('response')
     ) {
       return this.#originalFetch(resource as Parameters<typeof fetch>[0], init);
     }
 
-    if (window.__ytng_debug__) {
-      console.debug(`Request ${this.#fetchCount}:`, resource);
-      init && console.debug(`Options  ${this.#fetchCount}:`, init);
+    return this.#interceptedFetch(resource, init);
+  };
 
-      if (resource instanceof Request) {
+  #interceptedFetch = async (
+    resource: FetchTarget,
+    init?: RequestInit
+  ): Promise<Response> => {
+    const id = this.#fetchCount++;
+    const isRequest =
+      typeof Request !== 'undefined' && resource instanceof Request;
+
+    if (window.__ytng_debug__) {
+      console.debug(`Request ${id}:`, resource);
+      init && console.debug(`Options  ${id}:`, init);
+
+      if (isRequest) {
         const reqBody = await FetchRegistry.#dumpBody(resource);
-        reqBody && console.debug(`Request Body ${this.#fetchCount}:`, reqBody);
+        reqBody && console.debug(`Request Body ${id}:`, reqBody);
       }
     }
 
     let reqAllowed = true;
-    if (this.#listeners.request.size > 0) {
-      const url =
-        resource instanceof Request
-          ? new URL(resource.url)
-          : new URL(resource.toString(), document.location.href);
+    if (this.hasListeners('request')) {
+      let url: URL | null = null;
+      try {
+        url = new URL(
+          isRequest ? resource.url : String(resource),
+          document.location.href
+        );
+      } catch {
+        url = null;
+      }
 
-      reqAllowed = this.dispatchEvent(
-        new TypedCustomEvent('request', {
-          detail: { url, resource, init },
-          cancelable: true
-        })
-      );
+      if (url !== null) {
+        reqAllowed = this.dispatchEvent(
+          new TypedCustomEvent('request', {
+            detail: { url, resource, init },
+            cancelable: true
+          })
+        );
+      }
     }
 
     if (!reqAllowed) {
-      console.info(
-        `Fetch request ${this.#fetchCount} was cancelled by listener.`,
-        resource,
-        init
-      );
+      if (window.__ytng_debug__) {
+        console.info(
+          `Fetch request ${id} was cancelled by listener.`,
+          resource,
+          init
+        );
+      }
       throw new TypeError('Failed to fetch');
     }
 
-    const res = await this.#originalFetch(resource as Parameters<typeof fetch>[0], init);
+    const res = await this.#originalFetch(
+      resource as Parameters<typeof fetch>[0],
+      init
+    );
 
     if (window.__ytng_debug__) {
-      console.debug(`Response ${this.#fetchCount}:`, res);
+      console.debug(`Response ${id}:`, res);
 
       const resBody = await FetchRegistry.#dumpBody(res);
-      resBody && console.debug(`Response Body ${this.#fetchCount}:`, resBody);
+      resBody && console.debug(`Response Body ${id}:`, resBody);
     }
 
     let resAllowed = true;
-    if (this.#listeners.response.size > 0) {
+    if (this.hasListeners('response')) {
       resAllowed = this.dispatchEvent(
         new TypedCustomEvent('response', { detail: res, cancelable: true })
       );
     }
 
     if (!resAllowed) {
-      console.info(
-        `Fetch response ${this.#fetchCount} was cancelled by listener.`,
-        res
-      );
+      if (window.__ytng_debug__) {
+        console.info(
+          `Fetch response ${id} was cancelled by listener.`,
+          res
+        );
+      }
       throw new TypeError('Failed to fetch');
     }
-
-    this.#fetchCount++;
 
     return res;
   };
@@ -161,8 +170,11 @@ export class FetchRegistry extends CustomEventTarget<EventMap> {
     return registry;
   }
 
-  [Symbol.dispose]() {
-    window.fetch = this.#originalFetch;
+  dispose() {
+    if (window.fetch === this.#customFetch) {
+      window.fetch = this.#originalFetch;
+    }
+    this.clearListeners();
     registry = null;
   }
 }

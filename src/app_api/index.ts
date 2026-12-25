@@ -22,18 +22,23 @@ export interface ResolveCommandHook {
   ): unknown;
 }
 
+const hasOwn = Object.prototype.hasOwnProperty;
+
 let registry: ResolveCommandRegistry | null = null;
+let pendingInstance: Promise<ResolveCommandRegistry> | null = null;
 
 export class ResolveCommandRegistry {
+  private static pollTimer: ReturnType<typeof setTimeout> | null = null;
   #originalFn: ResolveCommand;
   #cmds = new Map<string, ResolveCommandHook>();
+  private hookTarget: { instance: { resolveCommand: ResolveCommand } };
 
   private resolveCommand = (
     command: Record<string, unknown>,
     extra?: unknown
   ) => {
     if (window.__ytng_debug__) {
-      console.group(`[${this.constructor.name}] Resolving`);
+      console.group('[ResolveCommandRegistry] Resolving');
       console.debug(`Command:`);
       console.debug(command);
       console.debug(`Extra:`);
@@ -41,10 +46,24 @@ export class ResolveCommandRegistry {
       console.groupEnd();
     }
 
+    if (this.#cmds.size === 0) {
+      return this.#originalFn(command, extra);
+    }
+
     if (command && typeof command === 'object') {
-      for (const [key, hook] of this.#cmds) {
-        if (key in command) {
-          return hook(this.#originalFn, command, extra);
+      for (const key in command) {
+        if (!hasOwn.call(command, key)) continue;
+        const hook = this.#cmds.get(key);
+        if (hook) {
+          try {
+            return hook(this.#originalFn, command, extra);
+          } catch (e) {
+            console.warn(
+              '[ResolveCommandRegistry] hook error for ' + key + ':',
+              e
+            );
+            return this.#originalFn(command, extra);
+          }
         }
       }
     }
@@ -63,13 +82,16 @@ export class ResolveCommandRegistry {
       instance: { resolveCommand: ResolveCommand };
     };
 
+    this.hookTarget = hookTarget;
     this.#originalFn = hookTarget.instance.resolveCommand.bind(
       hookTarget.instance
     );
 
     hookTarget.instance.resolveCommand = this.resolveCommand;
 
-    console.debug(`[${this.constructor.name}] Hooked:`, this.#originalFn);
+    if (window.__ytng_debug__) {
+      console.debug('[ResolveCommandRegistry] Hooked:', this.#originalFn);
+    }
   }
 
   private static checkHookTarget(targetName: string) {
@@ -87,9 +109,16 @@ export class ResolveCommandRegistry {
   }
 
   private static findHookTarget() {
-    if (!window?._yttv || typeof window._yttv !== 'object') return null;
+    if (
+      typeof window === 'undefined' ||
+      !window._yttv ||
+      typeof window._yttv !== 'object'
+    ) {
+      return null;
+    }
 
     for (const key in window._yttv) {
+      if (!hasOwn.call(window._yttv, key)) continue;
       if (this.checkHookTarget(key)) {
         return key;
       }
@@ -110,6 +139,7 @@ export class ResolveCommandRegistry {
       let delay = 16;
 
       const poll = () => {
+        this.pollTimer = null;
         const hook = this.findHookTarget();
         if (hook) return resolve(hook);
 
@@ -122,20 +152,31 @@ export class ResolveCommandRegistry {
         }
 
         delay = Math.min(delay * 2, this.POLL_MAX_DELAY_MS);
-        setTimeout(poll, delay);
+        this.pollTimer = setTimeout(poll, delay);
       };
 
-      setTimeout(poll, delay);
+      this.pollTimer = setTimeout(poll, delay);
     });
   }
 
-  static async getInstance() {
-    if (registry) return registry;
+  static getInstance(): Promise<ResolveCommandRegistry> {
+    if (registry) return Promise.resolve(registry);
+    if (pendingInstance) return pendingInstance;
 
-    const key = await this.getHookTarget();
+    pendingInstance = this.getHookTarget()
+      .then((key) => {
+        if (!registry) {
+          registry = new ResolveCommandRegistry(key);
+        }
+        pendingInstance = null;
+        return registry;
+      })
+      .catch((err) => {
+        pendingInstance = null;
+        throw err;
+      });
 
-    registry = registry ?? new ResolveCommandRegistry(key);
-    return registry;
+    return pendingInstance;
   }
 
   setHook(command: string, fn: ResolveCommandHook) {
@@ -148,6 +189,19 @@ export class ResolveCommandRegistry {
 
   dispatchCommand(payload: ResolveCommandPayload, extra?: unknown) {
     return this.#originalFn(payload, extra);
+  }
+
+  dispose() {
+    if (ResolveCommandRegistry.pollTimer !== null) {
+      clearTimeout(ResolveCommandRegistry.pollTimer);
+      ResolveCommandRegistry.pollTimer = null;
+    }
+    if (this.hookTarget.instance.resolveCommand === this.resolveCommand) {
+      this.hookTarget.instance.resolveCommand = this.#originalFn;
+    }
+    this.#cmds.clear();
+    registry = null;
+    pendingInstance = null;
   }
 }
 

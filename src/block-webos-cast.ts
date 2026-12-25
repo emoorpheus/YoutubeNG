@@ -2,13 +2,22 @@
  * Cancels YouTube's /wake_cast_core request on webOS.
  */
 
-import { FetchRegistry } from './hooks';
+import { FetchRegistry, type FetchRequestInfo } from './hooks';
+
+let initialized = false;
+
+const onCastRequest = (evt: CustomEvent<FetchRequestInfo>) => {
+  const { url } = evt.detail;
+  if (url.pathname === '/wake_cast_core') evt.preventDefault();
+};
 
 export function initBlockWebOSCast() {
-  console.info('[Block WebOS Cast] Initialized');
+  if (initialized) return;
+  initialized = true;
 
-  FetchRegistry.getInstance().addEventListener('request', (evt) => {
-    const { url } = evt.detail;
-    if (url.pathname === '/wake_cast_core') evt.preventDefault();
-  });
+  if (window.__ytng_debug__) {
+    console.info('[Block WebOS Cast] Initialized');
+  }
+
+  FetchRegistry.getInstance().addEventListener('request', onCastRequest);
 }
