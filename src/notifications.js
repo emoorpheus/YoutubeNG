@@ -2,7 +2,7 @@ import { configRead } from './config.js';
 import { t } from './i18n/index.js';
 
 // Notification container is created lazily on first showNotification() call.
-// Theme/OLED setters are no-ops until then; ui.js wires them on config changes.
+// OLED setter is a no-op until then; ui.js wires it on config changes.
 let notificationContainer = null;
 
 function makeEl(tag, className, text) {
@@ -16,7 +16,6 @@ function ensureContainer() {
   if (notificationContainer) return notificationContainer;
   notificationContainer = makeEl('div', 'ytng-notification-container');
   if (configRead('enableOledCareMode')) notificationContainer.classList.add('oled-care');
-  if (configRead('uiTheme') === 'classic-red') notificationContainer.classList.add('theme-classic-red');
   document.body.appendChild(notificationContainer);
   return notificationContainer;
 }
@@ -88,9 +87,4 @@ export function showNotification(text, time = 3000) {
 export function setNotificationOled(enabled) {
   if (!notificationContainer) return;
   notificationContainer.classList.toggle('oled-care', !!enabled);
-}
-
-export function setNotificationTheme(theme) {
-  if (!notificationContainer) return;
-  notificationContainer.classList.toggle('theme-classic-red', theme === 'classic-red');
 }

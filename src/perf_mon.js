@@ -504,7 +504,6 @@ export {};
     showOptionsPanel: ['ui.js', 'Shows or hides settings and moves focus', 'medium'],
     initGlobalStyles: ['ui.js', 'One-time global stylesheet injection', 'free'],
     applyOledMode: ['ui.js', 'Toggles the OLED classes on <html>', 'light'],
-    applyTheme: ['ui.js', 'Applies the UI theme classes', 'light'],
     syncOledShelfOpacity: ['ui.js', 'Updates the shelf opacity property', 'free'],
     skipChapter: ['ui.js', 'Chapter navigation shortcut', 'medium'],
     performBurstSeek: ['ui.js', 'Accumulated seek with debounce', 'light'],
@@ -1747,7 +1746,6 @@ export {};
   var CONFIG_KEY = 'ytng-configuration';
 
   var CONFIG_DEFAULTS = {
-    uiTheme: 'blue-force-field',
     enableAdBlock: true,
     enableTrackingBlock: false,
     enableReturnYouTubeDislike: true,

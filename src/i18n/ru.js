@@ -13,7 +13,6 @@ export default {
     'This video has segments in the database!': 'В этом видео есть сегменты SponsorBlock',
     // config.js
     'Interface language': 'Язык интерфейса',
-    'UI Theme': 'Тема меню',
     'Ad Blocking': 'Блокировка рекламы',
     'Reduce Telemetry & Tracking': 'Меньше телеметрии',
     'Return YouTube Dislike': 'Показывать дизлайки',

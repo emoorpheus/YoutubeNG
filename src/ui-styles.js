@@ -1,6 +1,21 @@
 import { addStyle } from './styles.js';
 import { configRead, configAddChangeListener } from './config.js';
-import { setNotificationOled, setNotificationTheme } from './notifications.js';
+import { setNotificationOled } from './notifications.js';
+import {
+  MULTILINE_TITLE_SELECTORS,
+  OLED_BG_NONE_SELECTOR,
+  OLED_GUIDE_GRADIENT_SELECTOR,
+  OLED_HIDE_CONTROLS_EXTRA_SELECTORS,
+  OLED_SHELF_OPACITY_SELECTOR,
+  OLED_SURFACE_SELECTORS,
+  OLED_TEXT_HIDE_SELECTOR,
+  OLED_TRANSPARENT_SHELF_SELECTORS,
+  REMOVE_BORDERS_BG_SELECTORS,
+  REMOVE_BORDERS_GLASS_SELECTORS,
+  REMOVE_BORDERS_HIGHLIGHT_SELECTOR
+} from './yt-selectors.js';
+
+const prefixSelectors = (prefix, selectors) => selectors.map((sel) => `${prefix} ${sel}`).join(',\n        ');
 
 let panelRef = null;
 
@@ -23,34 +38,18 @@ export function initGlobalStyles() {
         html.ytng-hide-logo ytlr-redux-connect-ytlr-logo-entity,
         html.ytng-hide-logo ytlr-logo-entity { visibility: hidden !important; }
 
-        body.ytng-hide-controls .GLc3cc,
-        body.ytng-hide-controls .webOs-watch,
-        body.ytng-hide-controls .ytLrWatchDefaultShadow,
-        body.ytng-hide-controls [idomkey='shadow'],
-        body.ytng-hide-controls .ytLrWatchDefault2025Shadow { opacity: 0 !important; }
+        ${prefixSelectors('body.ytng-hide-controls', OLED_HIDE_CONTROLS_EXTRA_SELECTORS)} { opacity: 0 !important; }
 
-        html.oled-theme-active #container,
-        html.oled-theme-active .ytLrGuideResponseMask,
-        html.oled-theme-active .geClSe,
-        html.oled-theme-active .hsdF6b,
-        html.oled-theme-active .ytLrAnimatedOverlayContainer,
-        html.oled-theme-active .ZghAqf,
-        html.oled-theme-active .RAE3Re .AmQJbe,
-        html.oled-theme-active .tVp1L,
-        html.oled-theme-active .app-quality-root .DnwJH,
-        html.oled-theme-active .qRdzpd.stQChb .TYE3Ed,
-        html.oled-theme-active .k82tDb { background-color: #000 !important; }
-        html.oled-theme-active .ytLrGuideResponseGradient { display: none; }
-        html.oled-theme-active .iha0pc { color: #000 !important; }
-        html.oled-theme-active .Jx9xPc { background-color: rgba(0, 0, 0, var(--ytng-oled-opacity)) !important; }
-        html.oled-theme-active .p0DeOc { background-color: #000 !important; background-image: none !important; }
+        ${prefixSelectors('html.oled-theme-active', OLED_SURFACE_SELECTORS)} { background-color: #000 !important; }
+        html.oled-theme-active ${OLED_GUIDE_GRADIENT_SELECTOR} { display: none; }
+        html.oled-theme-active ${OLED_TEXT_HIDE_SELECTOR} { color: #000 !important; }
+        html.oled-theme-active ${OLED_SHELF_OPACITY_SELECTOR} { background-color: rgba(0, 0, 0, var(--ytng-oled-opacity)) !important; }
+        html.oled-theme-active ${OLED_BG_NONE_SELECTOR} { background-color: #000 !important; background-image: none !important; }
         html.oled-theme-active ytlr-player-focus-ring { border: 0.375rem solid rgb(200, 200, 200) !important; }
         html.oled-theme-active ytlr-surface-page { background-image: none !important; background-color: #000 !important; }
-        html.oled-theme-active.oled-transparent-shelf .app-quality-root .UGcxnc .dxLAmd,
-        html.oled-theme-active.oled-transparent-shelf .app-quality-root .UGcxnc .Dc2Zic .JkDfAc { background-color: rgba(0, 0, 0, 0) !important; }
+        ${prefixSelectors('html.oled-theme-active.oled-transparent-shelf', OLED_TRANSPARENT_SHELF_SELECTORS)} { background-color: rgba(0, 0, 0, 0) !important; }
 
-        html.ytng-fix-titles .app-quality-root .SK1srf .WVWtef,
-        html.ytng-fix-titles .app-quality-root .SK1srf .niS3yd {
+        ${prefixSelectors('html.ytng-fix-titles', MULTILINE_TITLE_SELECTORS)} {
             padding-bottom: 0.37vh !important;
             padding-top: 0.37vh !important;
         }
@@ -73,17 +72,11 @@ export function initGlobalStyles() {
         html.ytng-remove-borders .ytp-videowall-still-info-bg {
             background-color: transparent !important;
         }
-        html.ytng-remove-borders .app-quality-root .boSXqb .QFqCxd:before,
-        html.ytng-remove-borders .app-quality-root .V7jTHe,
-        html.ytng-remove-borders .app-quality-root .g6XRz,
-        html.ytng-remove-borders .app-quality-root .UGcxnc .sjENQb {
+        ${prefixSelectors('html.ytng-remove-borders', REMOVE_BORDERS_BG_SELECTORS)} {
             background-color: transparent !important;
         }
-        html.ytng-remove-borders .ltewod.BZ345e { background-color: #f1f1f1 !important; }
-        html.ytng-remove-borders .MIiKQd.CgA6bd,
-        html.ytng-remove-borders .clJQEe,
-        html.ytng-remove-borders .dySudf,
-        html.ytng-remove-borders .ltewod {
+        html.ytng-remove-borders ${REMOVE_BORDERS_HIGHLIGHT_SELECTOR} { background-color: #f1f1f1 !important; }
+        ${prefixSelectors('html.ytng-remove-borders', REMOVE_BORDERS_GLASS_SELECTORS)} {
             background-color: rgba(45, 45, 45, 0.45) !important;
             background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 100%) !important;
             box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3) !important;
@@ -126,11 +119,4 @@ export function applyOledMode(enabled) {
   document.documentElement.classList.toggle('oled-theme-active', !!enabled);
   if (enabled) syncOledShelfOpacity();
   else document.documentElement.classList.remove('oled-transparent-shelf');
-}
-
-export function applyTheme(theme) {
-  if (panelRef) {
-    panelRef.classList.toggle('theme-classic-red', theme === 'classic-red');
-  }
-  setNotificationTheme(theme);
 }

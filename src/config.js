@@ -149,7 +149,6 @@ export const videoCodecModes = {
 
 const configOptions = new Map([
   ['uiLanguage', { default: 'auto', desc: 'Interface language' }],
-  ['uiTheme', { default: 'blue-force-field', desc: 'UI Theme' }],
   ['enableAdBlock', { default: true, desc: 'Ad Blocking' }],
   ['enableTrackingBlock', { default: false, desc: 'Reduce Telemetry & Tracking' }],
   ['enableReturnYouTubeDislike', { default: true, desc: 'Return YouTube Dislike' }],
@@ -244,19 +243,42 @@ for (const [k, v] of configOptions) { defaultConfig[k] = v.default; }
 
 const changeListeners = new Map();
 
+const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+
+function isValidConfigValue(key, val, option) {
+  if (typeof option.default === 'boolean') return typeof val === 'boolean';
+  if (key === 'videoShelfOpacity') return typeof val === 'number' && isFinite(val) && val >= 0 && val <= 100;
+  if (key === 'uiLanguage') return typeof val === 'string' && /^(?:auto|[a-z]{2,3}(?:-[a-z0-9]{2,8})*)$/.test(val);
+  if (key === 'dearrowTitleFormatting') return typeof val === 'string' && has(dearrowTitleFormats, val);
+  if (key === 'dearrowThumbnailFallback') return typeof val === 'string' && has(dearrowThumbnailFallbacks, val);
+  if (key === 'thumbnailQualityMode') return typeof val === 'string' && has(thumbnailQualityModes, val);
+  if (key === 'logoStyle') return typeof val === 'string' && has(logoStyles, val);
+  if (key === 'showWatch') return typeof val === 'string' && has(clockModes, val);
+  if (key === 'forcePreviews') return typeof val === 'string' && has(forcePreviewModes, val);
+  if (key === 'forceVideoCodec') return typeof val === 'string' && has(videoCodecModes, val);
+  if (key === 'pauseScreensaver') return val === 'off' || (typeof val === 'string' && /^[1-9]\d*$/.test(val));
+  if (key === 'sbMode_highlight') return typeof val === 'string' && has(sbModesHighlight, val);
+  if (key.indexOf('sbMode_') === 0) return typeof val === 'string' && has(sbModes, val);
+  if (key.indexOf('shortcut_key_') === 0) return typeof val === 'string' && has(shortcutActions, val);
+  if (key.slice(-5) === 'Color') return typeof val === 'string' && /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(val.trim());
+  return typeof val === typeof option.default;
+}
+
 function loadStoredConfig() {
   let storage;
   try { storage = window.localStorage.getItem(CONFIG_KEY); } catch { return null; }
   if (storage === null) return null;
   let stored;
   try { stored = JSON.parse(storage); } catch { return null; }
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return null;
   // An option's `upgrade` turns a value an older build stored into today's form.
-  if (stored && typeof stored === 'object') {
-    for (const [key, option] of configOptions) {
-      if (option.upgrade && key in stored) stored[key] = option.upgrade(stored[key]);
-    }
+  const validated = {};
+  for (const [key, option] of configOptions) {
+    if (!has(stored, key)) continue;
+    const val = option.upgrade ? option.upgrade(stored[key]) : stored[key];
+    if (isValidConfigValue(key, val, option)) validated[key] = val;
   }
-  return stored;
+  return validated;
 }
 
 // MUTATE IN PLACE ONLY — adblock.js (and other modules) hold a module-level
@@ -328,11 +350,6 @@ export function configAddChangeListener(key, callback) {
 
 export function configRemoveChangeListener(key, callback) {
   if (changeListeners.has(key)) changeListeners.get(key).delete(callback);
-}
-
-export function configGetDefault(key) {
-  if (!configExists(key)) throw new Error('tried to get default for unknown config key: ' + key);
-  return configOptions.get(key).default;
 }
 
 // Export the live object reference directly for zero-overhead caching

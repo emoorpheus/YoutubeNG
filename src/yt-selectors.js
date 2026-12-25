@@ -51,3 +51,78 @@ export const DESCRIPTION_STRUCTURAL_SELECTORS = [
 
 export const DESCRIPTION_TEXT_SELECTOR = 'yt-formatted-string.XGffTd.OqGroe';
 export const DESCRIPTION_FALLBACK_SELECTOR = 'ytlr-button-renderer yt-formatted-string.XGffTd.OqGroe';
+
+export const PLAYER_CONTROLS_FOCUSED_CLASS = 'MFDzfe--focused';
+export const PLAYER_CONTROLS_OVERLAY_SELECTOR = '.GLc3cc';
+
+export const DESCRIPTION_PANEL_SELECTORS = {
+  panel: 'ytlr-structured-description-content-renderer',
+  standardContainer: '.ytLrVideoDescriptionHeaderRendererFactoidContainer',
+  compactContainer: '.rznqCe',
+  stdFactoid: '.ytLrVideoDescriptionHeaderRendererFactoid',
+  stdValue: '.ytLrVideoDescriptionHeaderRendererValue',
+  stdLabel: '.ytLrVideoDescriptionHeaderRendererLabel',
+  cptFactoid: '.nOJlw',
+  cptValue: '.axf6h',
+  cptLabel: '.Ph2lNb',
+  menuItem: '[role="menuitem"]',
+  dynamicList: 'yt-dynamic-virtual-list',
+  focusState: 'zylon-focus',
+  legacyHighlight: 'bNqvrc',
+  focusedModifier: '--focused',
+  parentWrappers:
+    'ytlr-video-owner-renderer, ytlr-expandable-video-description-body-renderer, ytlr-comments-entry-point-renderer, ytlr-chapter-renderer'
+};
+
+export const OLED_HIDE_CONTROLS_EXTRA_SELECTORS = [
+  PLAYER_CONTROLS_OVERLAY_SELECTOR,
+  WATCH_OVERLAY_SELECTOR,
+  '.ytLrWatchDefaultShadow',
+  "[idomkey='shadow']",
+  '.ytLrWatchDefault2025Shadow'
+];
+
+export const OLED_SURFACE_SELECTORS = [
+  '#container',
+  '.ytLrGuideResponseMask',
+  '.geClSe',
+  '.hsdF6b',
+  '.ytLrAnimatedOverlayContainer',
+  '.ZghAqf',
+  '.RAE3Re .AmQJbe',
+  '.tVp1L',
+  '.app-quality-root .DnwJH',
+  '.qRdzpd.stQChb .TYE3Ed',
+  '.k82tDb'
+];
+
+export const OLED_GUIDE_GRADIENT_SELECTOR = '.ytLrGuideResponseGradient';
+export const OLED_TEXT_HIDE_SELECTOR = '.iha0pc';
+export const OLED_SHELF_OPACITY_SELECTOR = '.Jx9xPc';
+export const OLED_BG_NONE_SELECTOR = '.p0DeOc';
+
+export const OLED_TRANSPARENT_SHELF_SELECTORS = [
+  '.app-quality-root .UGcxnc .dxLAmd',
+  '.app-quality-root .UGcxnc .Dc2Zic .JkDfAc'
+];
+
+export const MULTILINE_TITLE_SELECTORS = [
+  '.app-quality-root .SK1srf .WVWtef',
+  '.app-quality-root .SK1srf .niS3yd'
+];
+
+export const REMOVE_BORDERS_BG_SELECTORS = [
+  '.app-quality-root .boSXqb .QFqCxd:before',
+  '.app-quality-root .V7jTHe',
+  '.app-quality-root .g6XRz',
+  '.app-quality-root .UGcxnc .sjENQb'
+];
+
+export const REMOVE_BORDERS_HIGHLIGHT_SELECTOR = '.ltewod.BZ345e';
+
+export const REMOVE_BORDERS_GLASS_SELECTORS = [
+  '.MIiKQd.CgA6bd',
+  '.clJQEe',
+  '.dySudf',
+  '.ltewod'
+];

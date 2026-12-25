@@ -12,7 +12,6 @@ import {
   configWrite,
   configGetDesc,
   segmentTypes,
-  configGetDefault,
   shortcutActions,
   sbModes,
   sbModesHighlight,
@@ -24,10 +23,11 @@ import sponsorBlockUI from './Sponsorblock-UI.js';
 import { REMOTE_KEYS, COLOR_CODE_MAP, isGuestMode, isWatchPage } from './utils.js';
 import { getWebOSVersion } from './webos-utils.js';
 import { t, uiLanguage, uiLanguages } from './i18n/index.js';
-import { applyOledMode, applyTheme, setStylesPanelRef } from './ui-styles.js';
+import { applyOledMode, setStylesPanelRef } from './ui-styles.js';
 
 export const shortcutKeys = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'red', 'green', 'blue'];
 
+const DEBUG = false;
 const COLOR_KEYS = new Set(['red', 'green', 'blue']);
 const COLOR_LABELS = { red: 'Red Button', green: 'Green Button', blue: 'Blue Button' };
 
@@ -43,6 +43,7 @@ const PAGE_FOCUSABLES = 'input:not([disabled]), .shortcut-control-row, button:no
 const getKeyColor = (charCode) => COLOR_CODE_MAP.get(charCode) || null;
 
 let lastSafeFocus = null;
+let previousFocus = null;
 let optionsPanel = null;
 let optionsPanelVisible = false;
 let panelInitBlock = false;
@@ -305,18 +306,6 @@ function createSegmentControl(key) {
   let extraElements = null;
 
   if (hasColorPicker) {
-    const resetButton = createElement('button', {
-      text: 'R',
-      class: 'reset-color-btn',
-      tabIndex: -1,
-      events: {
-        click: (evt) => {
-          evt.preventDefault();
-          evt.stopPropagation();
-          configWrite(colorKey, configGetDefault(colorKey));
-        }
-      }
-    });
     const colorInput = createElement('input', {
       type: 'color',
       value: configRead(colorKey),
@@ -333,7 +322,7 @@ function createSegmentControl(key) {
       colorInput.value = evt.detail.newValue;
       window.sponsorblock?.drawOverlay();
     });
-    extraElements = createElement('div', { style: { display: 'flex', marginLeft: '10px' } }, resetButton, colorInput);
+    extraElements = createElement('div', { style: { display: 'flex', marginLeft: '10px' } }, colorInput);
   }
 
   return createCycleControl(key, configGetDesc(key), modes, modesMap, extraElements);
@@ -384,8 +373,12 @@ function createOptionsPanel() {
     style: { display: 'none' },
     tabIndex: 0,
     events: {
-      focus: () => console.info('Options panel focused!'),
-      blur: () => console.info('Options panel blurred!')
+      focus: () => {
+        if (DEBUG) console.info('Options panel focused!');
+      },
+      blur: () => {
+        if (DEBUG) console.info('Options panel blurred!');
+      }
     }
   });
 
@@ -556,11 +549,6 @@ function createOptionsPanel() {
     });
   };
 
-  elAdBlock.querySelector('input').addEventListener('change', updateDependencyState);
-  if (elRemoveGlobalShorts) {
-    elRemoveGlobalShorts.querySelector('input').addEventListener('change', updateDependencyState);
-    listen('removeGlobalShorts', updateDependencyState);
-  }
   listen('enableAdBlock', updateDependencyState);
   updateDependencyState();
 
@@ -594,9 +582,7 @@ function createOptionsPanel() {
       pageSponsor = createElement('div', { class: 'ytng-settings-page', id: 'ytng-page-sponsor', style: { display: 'none' } });
       pageSponsor.appendChild(createConfigCheckbox('enableSponsorBlock'));
 
-      const elmBlock = createElement(
-        'blockquote',
-        {},
+      const sponsorRows = [
         ...['Sponsor', 'Intro', 'Outro', 'Interaction', 'SelfPromo', 'MusicOfftopic', 'Filler', 'Hook', 'Preview'].map((s) =>
           createSegmentControl(`sbMode_${s.toLowerCase()}`)
         ),
@@ -605,10 +591,23 @@ function createOptionsPanel() {
         createConfigCheckbox('skipSegmentsOnce'),
         createConfigCheckbox('sbFullVideoLabel'),
         createConfigCheckbox('sbShowTimeWithSkips')
-      );
+      ];
+      const elmBlock = createElement('blockquote', {}, ...sponsorRows);
       pageSponsor.appendChild(elmBlock);
       pageSponsor.appendChild(createElement('div', {}, createElement('small', { text: 'Sponsor segments skipping - https://sponsor.ajay.app' })));
       elmContainer.appendChild(pageSponsor);
+
+      const sync = () => {
+        const on = !!configRead('enableSponsorBlock');
+        sponsorRows.forEach((row) => {
+          row.style.opacity = on ? '1' : '0.5';
+          if (row.classList.contains('shortcut-control-row')) row.tabIndex = on ? 0 : -1;
+          const inputs = row.querySelectorAll('input');
+          for (let i = 0; i < inputs.length; i++) inputs[i].disabled = !on;
+        });
+      };
+      listen('enableSponsorBlock', sync);
+      sync();
     },
     function buildDeArrowPage() {
       pageDeArrow = createElement('div', { class: 'ytng-settings-page', id: 'ytng-page-dearrow', style: { display: 'none' } });
@@ -700,15 +699,29 @@ function createOptionsPanel() {
   elmContainer.ensurePage = ensurePage;
   elmContainer.setActivePage = setActivePage;
 
+  let deferredRafId = null;
+
   elmContainer.buildDeferredPages = () => {
+    if (deferredRafId !== null) return;
     let index = 1;
+    while (index < pageBuilders.length && !pageBuilders[index]) index++;
+    if (index >= pageBuilders.length) return;
     const step = () => {
+      deferredRafId = null;
       while (index < pageBuilders.length && !pageBuilders[index]) index++;
       if (index >= pageBuilders.length) return;
       ensurePage(index++);
-      requestAnimationFrame(step);
+      while (index < pageBuilders.length && !pageBuilders[index]) index++;
+      if (index < pageBuilders.length) deferredRafId = requestAnimationFrame(step);
     };
-    requestAnimationFrame(step);
+    deferredRafId = requestAnimationFrame(step);
+  };
+
+  elmContainer.cancelDeferredPages = () => {
+    if (deferredRafId !== null) {
+      cancelAnimationFrame(deferredRafId);
+      deferredRafId = null;
+    }
   };
 
   return elmContainer;
@@ -716,14 +729,17 @@ function createOptionsPanel() {
 
 export function showOptionsPanel(visible) {
   if (panelInitBlock) {
-    console.log('[UI] Options panel toggle blocked due to initialization lock.');
+    if (DEBUG) console.log('[UI] Options panel toggle blocked due to initialization lock.');
     return;
   }
   if (visible === undefined || visible === null) visible = true;
 
   if (visible && !optionsPanelVisible) {
+    if (!previousFocus && (!optionsPanel || !optionsPanel.contains(document.activeElement))) {
+      previousFocus = document.activeElement;
+    }
     if (!optionsPanel) {
-      console.log('[UI] Initializing Options Panel (Lazy Load)...');
+      if (DEBUG) console.log('[UI] Initializing Options Panel (Lazy Load)...');
       panelInitBlock = true;
       setTimeout(() => {
         panelInitBlock = false;
@@ -733,10 +749,9 @@ export function showOptionsPanel(visible) {
       document.body.appendChild(optionsPanel);
 
       applyOledMode(configRead('enableOledCareMode'));
-      applyTheme(configRead('uiTheme'));
     }
 
-    console.info('Showing and focusing options panel!');
+    if (DEBUG) console.info('Showing and focusing options panel!');
     optionsPanel.style.display = 'block';
     if (optionsPanel.buildDeferredPages) optionsPanel.buildDeferredPages();
     if (optionsPanel.activePage === 1 && isWatchPage()) sponsorBlockUI.togglePopup(true);
@@ -752,12 +767,21 @@ export function showOptionsPanel(visible) {
     }
     optionsPanelVisible = true;
   } else if (!visible && optionsPanelVisible && optionsPanel) {
-    console.info('Hiding options panel!');
+    if (DEBUG) console.info('Hiding options panel!');
     optionsPanel.style.display = 'none';
     sponsorBlockUI.togglePopup(false);
     optionsPanel.blur();
     optionsPanelVisible = false;
     lastSafeFocus = null;
+    const restore = previousFocus;
+    previousFocus = null;
+    if (restore && restore.isConnected && typeof restore.focus === 'function') {
+      try {
+        restore.focus();
+      } catch {
+        /* ignore */
+      }
+    }
   }
 }
 
@@ -791,14 +815,18 @@ configAddChangeListener('uiLanguage', () =>
     if (!optionsPanel || optionsPanel.lang === uiLanguage()) return;
     const wasVisible = optionsPanelVisible;
     const page = optionsPanel.activePage;
+    const savedPrev = previousFocus;
+    if (wasVisible) previousFocus = null;
     showOptionsPanel(false);
     for (const [key, callback] of panelListeners) configRemoveChangeListener(key, callback);
     panelListeners = [];
+    optionsPanel.cancelDeferredPages?.();
     optionsPanel.remove();
     optionsPanel = null;
     setStylesPanelRef(null);
     if (!wasVisible) return;
     panelInitBlock = false;
+    previousFocus = savedPrev;
     showOptionsPanel(true);
     if (page) optionsPanel.setActivePage(page);
     const row = optionsPanel.querySelector('#ytng-language-row');

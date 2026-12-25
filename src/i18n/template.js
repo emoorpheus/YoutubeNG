@@ -19,7 +19,6 @@ export default {
     'This video has segments in the database!': 'This video has segments in the database!',
     // config.js
     'Interface language': 'Interface language',
-    'UI Theme': 'UI Theme',
     'Ad Blocking': 'Ad Blocking',
     'Reduce Telemetry & Tracking': 'Reduce Telemetry & Tracking',
     'Return YouTube Dislike': 'Return YouTube Dislike',
@@ -142,6 +141,7 @@ export default {
     'OLED Mode Activated': 'OLED Mode Activated',
     // ui-panel.js
     'Sponsor segments skipping - https://sponsor.ajay.app': 'Sponsor segments skipping - https://sponsor.ajay.app',
+    'Random frame: a frame DeArrow picks from the video. Start, middle and end frames: YouTube\'s own.': 'Random frame: a frame DeArrow picks from the video. Start, middle and end frames: YouTube\'s own.',
     'Crowdsourced titles and thumbnails, in place of clickbait - https://dearrow.ajay.app': 'Crowdsourced titles and thumbnails, in place of clickbait - https://dearrow.ajay.app',
     'Adjusts opacity of black background underneath videos (Requires OLED-care mode)': 'Adjusts opacity of black background underneath videos (Requires OLED-care mode)',
     'Forces the video thumbnail preview on/off on app load': 'Forces the video thumbnail preview on/off on app load',
@@ -167,7 +167,6 @@ export default {
     'If your remote has colour buttons, the green one opens them straight away.': 'If your remote has colour buttons, the green one opens them straight away.',
     'Got it': 'Got it',
     // Built at runtime (not found by the scan)
-    'Random frame: a frame DeArrow picks from the video. Start, middle and end frames: YouTube\'s own.': 'Random frame: a frame DeArrow picks from the video. Start, middle and end frames: YouTube\'s own.',
     'Interaction': 'Interaction',
     'Unpaid/Self Promotion': 'Unpaid/Self Promotion',
     'Self Promo': 'Self Promo',

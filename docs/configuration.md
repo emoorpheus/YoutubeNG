@@ -10,7 +10,6 @@ All settings live in the app's settings panel (Green remote button by default, o
 | Key | Default | Panel label (English) |
 |---|---|---|
 | `uiLanguage` | `'auto'` | Interface language |
-| `uiTheme` | `'blue-force-field'` | UI Theme |
 | `enableAdBlock` | `true` | Ad Blocking |
 | `enableTrackingBlock` | `false` | Reduce Telemetry & Tracking |
 | `enableReturnYouTubeDislike` | `true` | Return YouTube Dislike |

@@ -35,11 +35,31 @@ const TELEMETRY_REGEX = new RegExp(
 );
 
 const UI_STRINGS = {
-  SHORTS_TITLE: 'Shorts',
-  TOP_LIVE_GAMES_TITLE: 'Top live games',
-  MOST_RELEVANT_TITLE: 'Most relevant',
-  GUEST_PROMPT_TEXT: 'Sign in for better recommendations'
+  SHORTS_TITLE: 'Shorts'
 };
+
+const normalizeTitle = (s) => (typeof s === 'string' ? s.trim().toLowerCase() : '');
+
+const TOP_LIVE_GAMES_TITLES = new Set([
+  'top live games',
+  'лучшие игровые трансляции',
+  'топ игровых эфиров',
+  'популярные игровые трансляции'
+]);
+
+const MOST_RELEVANT_TITLES = new Set([
+  'most relevant',
+  'самое актуальное',
+  'самые актуальные',
+  'наиболее актуальные',
+  'наиболее релевантные'
+]);
+
+const GUEST_PROMPT_TITLES = new Set([
+  'sign in for better recommendations',
+  'войдите в аккаунт, чтобы получать более точные рекомендации',
+  'войдите, чтобы получать более точные рекомендации'
+]);
 
 const YT_CONSTANTS = {
   SHELF_TYPE_SHORTS: 'TVHTML5_SHELF_RENDERER_TYPE_SHORTS',
@@ -382,7 +402,7 @@ export function initTrackingBlock() {
     };
 
     isXHRHooked = true;
-    console.info('[AdBlock] Telemetry network hooks enabled (XHR)');
+    if (DEBUG) console.info('[AdBlock] Telemetry network hooks enabled (XHR)');
   } catch (e) {
     console.error('[AdBlock] Failed to initialize XHR telemetry blockers:', e);
   }
@@ -829,25 +849,42 @@ function hasGuestPromptRenderer(item, hideGuestPrompts) {
 
 function isTopLiveGamesShelf(shelf) {
   if (!shelf) return false;
-  const targetId = shelf.targetId || shelf.id || '';
+  const targetId = shelf.targetId || shelf.id || shelf.shelfId || '';
   if (typeof targetId === 'string' && /top[-_]?live[-_]?games/i.test(targetId)) return true;
   const browseId = shelf.endpoint?.browseEndpoint?.browseId;
-  if (browseId === 'FEtopics_live_gaming' || browseId === 'UCOpNcN46UbXVtpKMrmU4Abg') return true;
-  return getShelfTitleOptimized(shelf) === UI_STRINGS.TOP_LIVE_GAMES_TITLE;
+  const headerBrowseId = shelf.headerRenderer?.shelfHeaderRenderer?.endpoint?.browseEndpoint?.browseId;
+  if (
+    browseId === 'FEtopics_live_gaming' || browseId === 'UCOpNcN46UbXVtpKMrmU4Abg' ||
+    headerBrowseId === 'FEtopics_live_gaming' || headerBrowseId === 'UCOpNcN46UbXVtpKMrmU4Abg'
+  ) return true;
+  return TOP_LIVE_GAMES_TITLES.has(normalizeTitle(getShelfTitleOptimized(shelf)));
 }
 
 function isMostRelevantShelf(shelf) {
   if (!shelf) return false;
-  const targetId = shelf.targetId || shelf.id || '';
+  const targetId = shelf.targetId || shelf.id || shelf.shelfId || '';
   if (typeof targetId === 'string' && /most[-_]?relevant/i.test(targetId)) return true;
-  return getShelfTitleOptimized(shelf) === UI_STRINGS.MOST_RELEVANT_TITLE;
+  return MOST_RELEVANT_TITLES.has(normalizeTitle(getShelfTitleOptimized(shelf)));
 }
 
 function isGuestPromptButton(item) {
+  if (!item) return false;
+  if (item.buttonRenderer?.navigationEndpoint?.signInEndpoint) return true;
   const btn = item.gridButtonRenderer;
   if (!btn) return false;
-  if (btn.navigationEndpoint?.signInEndpoint || btn.onSelectCommand?.startSignInCommand) return true;
-  return btn.title?.runs?.[0]?.text === UI_STRINGS.GUEST_PROMPT_TEXT;
+  if (
+    btn.navigationEndpoint?.signInEndpoint ||
+    btn.onSelectCommand?.startSignInCommand ||
+    btn.command?.signInEndpoint ||
+    btn.command?.startSignInCommand ||
+    btn.serviceEndpoint?.signInEndpoint
+  ) return true;
+  const title =
+    btn.title?.runs?.[0]?.text ||
+    btn.title?.simpleText ||
+    btn.text?.simpleText ||
+    btn.text?.runs?.[0]?.text;
+  return GUEST_PROMPT_TITLES.has(normalizeTitle(title));
 }
 
 function processSectionListOptimized(contents, config, needsContentFiltering, contextName = '') {
@@ -1072,7 +1109,7 @@ export function destroyAdblock() {
   isHooked = false;
 }
 
-initAdblock();
+if (parseHookRequired()) initAdblock();
 
 if (trackingBlockWanted()) {
   try {
