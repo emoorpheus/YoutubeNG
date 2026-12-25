@@ -28,6 +28,8 @@ Keep the old bundles before a change: `cp dist/webOSUserScripts/userScript.js /t
 | Comments fix: its start-up retries (each second for up to 30 s, while YouTube's rule for a closing panel is not found) skip a stylesheet already looked through whose rule count has not changed, and leave the fallback alone unless it changes. Each retry read every rule's selector twice and wrote the fallback again, a new sheet each time; 4 sheets of 1,000 rules, 3 retries: 24,000 reads → 4,000, 3 writes → 0 (`bench/comments-fix-test.cjs`) | 362,354 B (109,970) / 307,848 B (94,746): +131 B / +117 B | webOS 3: compile −0.03 ms (54), run +0.02 ms (47); webOS 22+: compile 0.00 ms (50), run +0.02 ms (48): the same. 3,700 rules and no closing one, CPU over 5 s of retries in jsdom, medians of 5: webOS 3 21.1 → 6.2 ms, webOS 22+ 21.3 → 6.3 ms. It counts while the rule is not found: before YouTube's CSS is in, and all 30 s if YouTube renames its classes | yes |
 | SponsorBlock while the progress bar is missing (the start of a video, a replay; it is looked for every 250 ms for 10 s): one observer of the app waits for the bar's container, not one more per look. 10.5 s without the bar: observers of the app 82 → 1, callbacks for one change in the app 83 → 2; once the bar came, observers of its container 82 → 1, for the rest of the video (`bench/sponsorblock-bar-test.cjs`) | 362,601 B (110,009) / 308,098 B (94,790): +247 B / +250 B | webOS 3: compile +0.01 ms (48), run +0.01 ms (50); webOS 22+: compile +0.05 ms (41), run −0.04 ms (53): the same. The finders' work for one change in the app (each one a page-wide query), headless Chromium 153, a page of 1,000 / 3,000 elements: 82 of them 458 / 1,197 µs, one 11 / 21 µs | yes |
 | SponsorBlock's bar lookup: its six selectors as one list query first, to learn whether any is there before trying them in order | — | headless Chromium 153, no bar, a page of 1,000 / 3,000 / 6,000 elements: six queries 31 / 86 / 177 µs, the list 112 / 260 / 515 µs, about three times slower: a single selector takes Blink's fast paths, a list the general matcher. jsdom matches every element against every selector either way, so it showed no difference | no |
+| Remediation audit (`1.2.0` working tree): lifecycle/timer/listener cleanups, pure-JS `CustomEventTarget`, `config.js` validation, dead CSS trim, conditional `initVideoQuality()`/`initAdblock()`, `DEBUG = false` log gating | 369,825 B (112,352) → 370,877 B (113,545) / 316,670 B (97,929) → 318,025 B (98,857): +0.28 % / +0.43 % (gzip +1.06 % / +0.95 %) | webOS 3: compile +0.11 ms (37), run −0.37 ms of 7.98 (79); webOS 22+: compile +0.21 ms (25), run −0.39 ms of 4.23 (83) | yes |
+| Post-audit TV verification fix + nitpick cleanups: `reloadingToPos` position preservation in `playback-speed.js`, removal of dead `uiTheme`/`applyTheme`/`.theme-classic-red`/`configGetDefault`/unused `UI_STRINGS`, `<link>` `error` listener cleanup | 370,877 B → 370,624 B (gz 113,476) / 318,025 B → 317,790 B: −253 B / −235 B | not re-measured in jsdom; real-TV trace below | yes |
 
 From the `<style>` row on, `run` also counts the microtasks the top level queued: the one `<style>` is written in one.
 
@@ -54,3 +56,15 @@ A webOS 25 TV (2025), the webOS 22+ ipk of `daa6a5c` against that of `c07dab8`. 
 The slowest new run beat the fastest old one. The webOS 3 build has no TV to run on, so jsdom only.
 
 Also checked on that TV with `c07dab8`: no exceptions in the console through reloads and playback; the panel opens on the green button, arrow keys walk its rows and tabs, Back closes it; OLED care turns the page black and back; DeArrow titles in search; SponsorBlock loaded 19 segments and skipped a self-promotion one.
+
+### Remediation audit (`1.2.0` working tree)
+
+A webOS 25 TV, the `webOS 22+` ipk (`userScript.js` 317,790 B), reloaded six times under CDP `Tracing.start` (`devtools.timeline,v8.execute,disabled-by-default-devtools.timeline`); longest `EvaluateScript` without a URL per reload:
+
+| Metric | Value |
+|---|---|
+| `EvaluateScript` (no URL), median of 6 (min–max) | 55.7 ms (51.94–65.59 ms; runs: 65.59, 51.94, 55.23, 53.52, 59.29, 56.18 ms) |
+| `<style>` elements on Home | 6 |
+| Console errors / warnings / exceptions / `userScript` info-log spam | 0 / 0 / 0 / 0 |
+
+Automated CDP end-to-end verification on the same webOS 25 TV passed 8/8 scenarios (Home idle >10 s → Watch with `forceHighResVideo` off and on, Shorts `play_pause` + Yellow-key guards, rapid speed switching `1× → 1.25× → 1.5×` keeping `90s` + shim detach on disable, SponsorBlock hash-prefix no-fallback + live overlay toggle, OLED True Black + Red blackout overlay, panel EN↔RU rebuild + SponsorBlock child disabling + `Back` focus restore + pause screensaver suppression while panel open, Return YouTube Dislike EN↔RU + DeArrow toggle, and clean console/startup trace).
