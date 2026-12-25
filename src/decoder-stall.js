@@ -13,6 +13,7 @@
 // or another 'playing' in the meantime cancels a pending check.
 //
 // From youtube-webos 0.8.5 (NicholasBly, PR #198 by magicsk).
+const DEBUG = false;
 // A screensaver starts only after minutes of a still picture; anything
 // shorter than this cannot have lost the decoder to one.
 const LONG_PAUSE_MS = 30000;
@@ -47,7 +48,7 @@ function checkFrozen(video, startTime) {
   // Paused again, seeking, or buffering for real (readyState drops then): not frozen.
   if (!video.isConnected || video.paused || video.seeking || video.readyState < 3) return;
   if (video.currentTime !== startTime) return;
-  console.info('[ScreensaverFix] Playback frozen after a long pause (decoder taken?): seeking in place at', startTime);
+  if (DEBUG) console.info('[ScreensaverFix] Playback frozen after a long pause (decoder taken?): seeking in place at', startTime);
   video.currentTime = startTime;
 }
 

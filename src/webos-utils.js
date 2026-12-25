@@ -1,3 +1,5 @@
+const DEBUG = false;
+
 export let simulatorMode = false;
 let cachedWebOSVersion = undefined;
 
@@ -35,10 +37,10 @@ export function getWebOSVersion() {
   if (byYear || byFirmware) {
     if (byFirmware > (byYear || 0)) {
       cachedWebOSVersion = byFirmware;
-      console.info(`[WebOSUtils] Detected webOS ${byFirmware} via firmware version: ${firmwareMatch[1]}`);
+      if (DEBUG) console.info(`[WebOSUtils] Detected webOS ${byFirmware} via firmware version: ${firmwareMatch[1]}`);
     } else {
       cachedWebOSVersion = byYear;
-      console.info(`[WebOSUtils] Detected webOS ${byYear} via platform year: ${year}`);
+      if (DEBUG) console.info(`[WebOSUtils] Detected webOS ${byYear} via platform year: ${year}`);
     }
     return cachedWebOSVersion;
   }
@@ -47,7 +49,7 @@ export function getWebOSVersion() {
   const chromeMatch = ua.match(/Chrome\/(\d+)/);
   if (chromeMatch) {
     const chromeVersion = parseInt(chromeMatch[1], 10);
-    console.info(`[WebOSUtils] Detected Chrome version: ${chromeVersion} (simulator mode)`);
+    if (DEBUG) console.info(`[WebOSUtils] Detected Chrome version: ${chromeVersion} (simulator mode)`);
     simulatorMode = true;
 
     if (chromeVersion >= 120) {

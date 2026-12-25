@@ -8,6 +8,7 @@
  */
 import './polyfills.js';
 
+const DEBUG = false;
 const CONTENT_INTENT_REGEX = /^.+(?=Content)/;
 
 let cachedLaunchParams = null;
@@ -52,7 +53,7 @@ function sameOriginURL(candidate, expectedOrigin) {
 }
 
 export function handleLaunch(params) {
-  console.info('handleLaunch', params);
+  if (DEBUG) console.info('handleLaunch', params);
   let ytURL = getYTURL();
   let { target, contentTarget = target } = params ?? {};
 

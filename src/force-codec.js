@@ -237,7 +237,7 @@ function filterStreamingData(streaming) {
     if (!unsatisfiable) {
       unsatisfiable = true;
       debugLog(`no ${mode} rendition for this video - falling back`);
-      console.info(`[ForceCodec] This video has no ${mode.toUpperCase()} stream; using what the server offers.`);
+      if (DEBUG) console.info(`[ForceCodec] This video has no ${mode.toUpperCase()} stream; using what the server offers.`);
     }
   } else if (unsatisfiable) {
     unsatisfiable = false;

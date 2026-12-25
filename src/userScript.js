@@ -40,9 +40,11 @@ import './ui-minimal.css'; // flat skin for the custom UI; must stay after ui.js
 import { initBufferLimit } from './hooks/buffer-limit.js';
 import { getWebOSVersion } from './webos-utils.js';
 
+const DEBUG = false;
+
 if (typeof initBufferLimit === 'function' && getWebOSVersion() <= 4) {
 	initBufferLimit();
-	console.info('Initiating buffer limit');
+	if (DEBUG) console.info('Initiating buffer limit');
 }
 
 (function oneTimeParamsCheck() {
@@ -55,10 +57,10 @@ if (typeof initBufferLimit === 'function' && getWebOSVersion() <= 4) {
 document.addEventListener(
   'webOSRelaunch',
   (evt) => {
-    console.info('RELAUNCH:', evt, window.launchParams);
+    if (DEBUG) console.info('RELAUNCH:', evt, window.launchParams);
 	resetActiveBypass();
     if (document.body && document.body.classList.contains(SELECTORS.ACCOUNT_SELECTOR)) {
-        console.info('[Main] Relaunch detected on Account Selector. Triggering bypass.');
+        if (DEBUG) console.info('[Main] Relaunch detected on Account Selector. Triggering bypass.');
         attemptActiveBypass(true);
     }
     // Plain relaunch (returning from another app): keep whatever is playing.
@@ -71,6 +73,6 @@ document.addEventListener(
 );
 
 if (isWebOS25() && simulatorMode === false) {
-  console.info('[Main] Enabling webOS Google Cast Block');
+  if (DEBUG) console.info('[Main] Enabling webOS Google Cast Block');
   initBlockWebOSCast();
 }

@@ -2,6 +2,7 @@ import { configRead, configAddChangeListener } from './config.js';
 import { SELECTORS, REMOTE_KEYS, isGuestMode, sendKey, invalidateGuestModeCache } from './utils';
 import './auto-login.css';
 
+const DEBUG = false;
 const STORAGE_KEY = 'yt.leanback.default::recurring_actions';
 const TARGET_ACTIONS = [
   'startup-screen-account-selector-with-guest',
@@ -40,7 +41,7 @@ function disableWhosWatching(enable = true) {
 
     if (isModified) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(json));
-      console.info(`Auto login: "Who's watching" screens ${enable ? 'disabled' : 'enabled'}`);
+      if (DEBUG) console.info(`Auto login: "Who's watching" screens ${enable ? 'disabled' : 'enabled'}`);
     }
   } catch (error) {
     console.error('Auto login: Failed to update settings:', error);
@@ -128,7 +129,7 @@ function disablePromoUpsell(enable = true) {
       count++;
     }
 
-    if (count) console.info(`[Auto Login] Premium upsell ${enable ? 'suppressed' : 'restored'} (${count} records)`);
+    if (DEBUG && count) console.info(`[Auto Login] Premium upsell ${enable ? 'suppressed' : 'restored'} (${count} records)`);
   } catch (error) {
     console.error('[Auto Login] Failed to update promo settings:', error);
   }
@@ -140,7 +141,7 @@ export function setInlinePlayback(mode) {
   const isEnabled = mode === 'force_on';
   try {
     localStorage.setItem('yt.leanback.default::inline-playback-enabled', JSON.stringify({ data: isEnabled }));
-    console.info(`[Auto Login] Inline playback (previews) forced to: ${isEnabled}`);
+    if (DEBUG) console.info(`[Auto Login] Inline playback (previews) forced to: ${isEnabled}`);
   } catch (error) {
     console.error('[Auto Login] Failed to update inline playback setting:', error);
   }
@@ -164,7 +165,7 @@ function injectBypassCSS() {
 }
 
 function finalizeBypass() {
-    console.info('[Auto Login] Bypass: Done. Cleaning up...');
+    if (DEBUG) console.info('[Auto Login] Bypass: Done. Cleaning up...');
     setTimeout(() => {
         if (document.body) document.body.classList.remove(BYPASS_BODY_CLASS);
     }, 2000);
@@ -225,7 +226,7 @@ function runBypass() {
         // YouTube focuses the account it would resume; anything else means no account to resume.
         if (!target) target = focus === 'account' && !isGuestMode() ? 'account' : 'guest';
         if (focus === target) {
-            console.info('[Auto Login] Bypass: continuing as ' + target);
+            if (DEBUG) console.info('[Auto Login] Bypass: continuing as ' + target);
             sendKey(REMOTE_KEYS.ENTER);
             finalizeBypass();
             return;
@@ -249,7 +250,7 @@ export function attemptActiveBypass(force = false) {
     if (hasBypassed && !force) return;
     if (bypassTimer) return; // already stepping through this selector
 
-    console.info('[Auto Login] Active Bypass: Selector Detected! Executing sequence...');
+    if (DEBUG) console.info('[Auto Login] Active Bypass: Selector Detected! Executing sequence...');
     hasBypassed = true;
     injectBypassCSS();
     runBypass();
@@ -273,14 +274,14 @@ function setupActiveBypassListener() {
 
 export function initAutoLogin() {
   if (configRead('enableAutoLogin')) {
-    console.info('[Auto Login] Initializing...');
+    if (DEBUG) console.info('[Auto Login] Initializing...');
     disableWhosWatching();
     disablePromoUpsell();
     setupActiveBypassListener();
     
     setTimeout(() => {
         if (!hasBypassed) {
-            console.info('[Auto Login] Startup window closed');
+            if (DEBUG) console.info('[Auto Login] Startup window closed');
             hasBypassed = true;
         }
     }, 15000);
@@ -293,10 +294,10 @@ document.readyState === 'loading'
 
 configAddChangeListener('enableAutoLogin', ({ detail }) => {
   if (detail.newValue) {
-    console.info('Auto login setting enabled');
+    if (DEBUG) console.info('Auto login setting enabled');
     initAutoLogin();
   } else {
-    console.info('Auto login disabled');
+    if (DEBUG) console.info('Auto login disabled');
     disableWhosWatching(false); // Reset local storage time value
     disablePromoUpsell(false);
   }
