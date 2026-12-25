@@ -12,7 +12,7 @@ const STYLES = path.resolve(__dirname, '..', 'src', 'styles.js');
 // The CSS comes minified: no space inside url().
 const URL_RE = /url\((['"]?)([^'"\s)]+)\1\)/g;
 const ABSOLUTE_RE = /^(?:data:|[a-z]+:\/\/|\/\/|#)/i;
-const IMPORT_RE = /@import [^;]+;/g;
+const IMPORT_RE = /@import\s*(?:url\((?:"[^"]*"|'[^']*'|[^)]*)\)|"[^"]*"|'[^']*')[^;]*;/g;
 
 /** A request relative to the stylesheet's own directory. */
 function relative(from, file) {
@@ -21,6 +21,7 @@ function relative(from, file) {
 }
 
 module.exports = function cssCollectLoader(source) {
+  URL_RE.lastIndex = 0;
   const atImports = source.match(IMPORT_RE) || [];
   const css = source.replace(IMPORT_RE, '');
   const imports = [`import { addStyle } from ${JSON.stringify(relative(this.context, STYLES))};`];
@@ -33,8 +34,12 @@ module.exports = function cssCollectLoader(source) {
       const name = `cssUrl${imports.length - 1}`;
       const request = url.charAt(0) === '.' ? url : './' + url;
       imports.push(`import ${name} from ${JSON.stringify(request)};`);
-      // Unquoted, as css-loader wrote it: a data URI needs no quotes.
-      parts.push(JSON.stringify(css.slice(last, match.index) + 'url('), name, '")"');
+      const isSvg = /\.svg(?:[?#].*)?$/i.test(url);
+      if (isSvg) {
+        parts.push(JSON.stringify(css.slice(last, match.index) + 'url("'), name, JSON.stringify('")'));
+      } else {
+        parts.push(JSON.stringify(css.slice(last, match.index) + 'url('), name, '")"');
+      }
       last = match.index + match[0].length;
     }
     match = URL_RE.exec(css);

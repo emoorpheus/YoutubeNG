@@ -6,10 +6,24 @@ const fs = require('fs');
 const path = require('path');
 const names = require('./ipk-name.cjs');
 
-const built = path.join('dist', names.aresOutput);
-const ipk = path.join('dist', names.legacy);
-const modern = path.join('dist', names.modern);
-const run = (cmd) => execSync(cmd, { stdio: 'inherit' });
+const root = path.resolve(__dirname, '..');
+const distDir = path.join(root, 'dist');
+const pkg = require(path.join(root, 'package.json'));
+const appinfo = require(path.join(root, 'assets', 'appinfo.json'));
+const expectedAppVersion = pkg.version.split('-')[0];
+
+if (appinfo.version !== expectedAppVersion) {
+  throw new Error(
+    `Version mismatch: assets/appinfo.json has ${appinfo.version}, expected ${expectedAppVersion} (from package.json ${pkg.version})`
+  );
+}
+
+const built = path.join(distDir, names.aresOutput);
+const ipk = path.join(distDir, names.legacy);
+const modern = path.join(distDir, names.modern);
+const run = (cmd) => execSync(cmd, { cwd: root, stdio: 'inherit' });
+
+fs.rmSync(distDir, { recursive: true, force: true });
 
 run('npm run build:modern');
 run('npm run package');

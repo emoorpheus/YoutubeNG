@@ -31,10 +31,15 @@ function makeConfig(api) {
       noNewArrows: true
     },
     plugins: [
-      ['@babel/plugin-transform-typescript', { strictMode: true }],
       // Dedupe Babel's helper functions into a shared runtime instead of
       // re-emitting them per module.
       ['@babel/plugin-transform-runtime', {}]
+    ],
+    overrides: [
+      {
+        test: /\.ts$/i,
+        plugins: ['@babel/plugin-transform-typescript']
+      }
     ],
     presets: [
       [

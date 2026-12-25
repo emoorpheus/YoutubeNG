@@ -42,11 +42,25 @@ const placeholders = (s) => (String(s).match(/\{\w+\}/g) || []).map((x) => x.toL
 const shapeOf = (s) => s.replace(/\{\w+\}/g, '{}');
 
 // --- Source scan -------------------------------------------------------------
+function walkSrc(dir, base = '') {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const rel = base ? `${base}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      if (entry.name === 'i18n' || entry.name === 'vendor') continue;
+      out.push(...walkSrc(path.join(dir, entry.name), rel));
+    } else if (/\.(?:js|ts)$/.test(entry.name) && !SKIP_FILES.has(entry.name) && !SKIP_FILES.has(rel)) {
+      out.push(rel);
+    }
+  }
+  return out.sort();
+}
+
 function scan() {
   const found = new Map(); // text -> file
   const sources = []; // the code of every file, comments dropped
   const shapes = new Map(); // text with {} where the code puts a value -> file
-  const unescape = (s) => s.replace(/\\'/g, "'")
+  const unescape = (s) => s.replace(/\\(['"])/g, '$1')
     .replace(/\\u([0-9a-fA-F]{4})/g, (m, hex) => String.fromCharCode(parseInt(hex, 16)));
   const add = (s, file) => {
     s = unescape(s).trim();
@@ -54,10 +68,10 @@ function scan() {
     found.set(s, file);
   };
   const addShape = (s, file) => { if (/[a-z]/i.test(s) && !shapes.has(s)) shapes.set(s, file); };
-  const lit = String.raw`'((?:[^'\\]|\\.)*)'(\s*\+)?`;
+  const lit = String.raw`(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")(\s*\+)?`;
   const calls = [String.raw`\bt\(\s*`, String.raw`showNotification\(\s*`, String.raw`\btext:\s*`,
     String.raw`\bdesc:\s*`, String.raw`createSection\(\s*`];
-  const files = fs.readdirSync(SRC).filter((f) => /\.(?:js|ts)$/.test(f) && !SKIP_FILES.has(f)).sort();
+  const files = walkSrc(SRC);
   for (const file of files) {
     // Comments are not shown: drop whole-line ones (and commented-out code).
     const code = fs.readFileSync(path.join(SRC, file), 'utf8')
@@ -65,9 +79,10 @@ function scan() {
     sources.push(code);
     for (const call of calls) {
       for (const m of code.matchAll(new RegExp(call + lit, 'g'))) {
+        const raw = m[1] !== undefined ? m[1] : m[2];
         // 'Text: ' + value is a message built at runtime.
-        if (m[2]) addShape(unescape(m[1]) + '{}', file);
-        else add(m[1], file);
+        if (m[3]) addShape(unescape(raw) + '{}', file);
+        else add(raw, file);
       }
     }
     for (const m of code.matchAll(/(?:showNotification|\bt)\(\s*`([^`]*)`/g)) {
@@ -232,7 +247,7 @@ async function check() {
   const problems = [];
   const notes = [];
   const tpl = await buildTemplate();
-  const current = fs.existsSync(TEMPLATE) ? fs.readFileSync(TEMPLATE, 'utf8') : '';
+  const current = fs.existsSync(TEMPLATE) ? fs.readFileSync(TEMPLATE, 'utf8').replace(/\r\n/g, '\n') : '';
   if (current !== tpl.text) problems.push('template.js is out of date: run `npm run i18n:template`');
   for (const [shape, file] of tpl.unmatched) {
     problems.push(`${file}: "${shape}" is built at runtime but no pattern in template.js covers it`);

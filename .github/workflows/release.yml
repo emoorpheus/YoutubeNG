@@ -9,7 +9,11 @@ on:
         default: ''
   push:
     tags:
-      - 'v*.*'
+      - 'v[0-9]*.[0-9]*.[0-9]*'
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build-and-release:
@@ -23,26 +27,51 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: lts/*
+          node-version: '22'
           cache: npm
 
       - name: Resolve release tag
         id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ inputs.tag }}"
+            TAG="$INPUT_TAG"
             if [ -z "$TAG" ]; then
               TAG="v$(node -p "require('./package.json').version")"
             fi
           else
             TAG="$GITHUB_REF_NAME"
           fi
+          if ! TAG="$TAG" node -e "if (!/^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$/.test(process.env.TAG)) process.exit(1)"; then
+            echo "Invalid release tag format: $TAG" >&2
+            exit 1
+          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Verify release version consistency
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          node -e "
+            const pkg = require('./package.json');
+            const appinfo = require('./assets/appinfo.json');
+            const tag = process.env.RELEASE_TAG;
+            const expectedTag = 'v' + pkg.version;
+            const expectedAppVersion = pkg.version.split('-')[0];
+            if (tag !== expectedTag) {
+              throw new Error('Tag ' + tag + ' does not match package.json version ' + expectedTag);
+            }
+            if (appinfo.version !== expectedAppVersion) {
+              throw new Error('assets/appinfo.json version ' + appinfo.version + ' does not match ' + expectedAppVersion);
+            }
+          "
 
       - run: npm ci
       - run: npm run lint
       - run: npm run type-check
       - run: npm run i18n:check
+      - run: npm run docs:config:check
       - run: bash bench/run-all.sh release
       - run: npm run package:all
       - run: npm run manifest
@@ -50,8 +79,10 @@ jobs:
       # The tag's section of CHANGELOG.md (fails if there is none) and the
       # installers' checksums.
       - name: Release notes and checksums
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          node tools/release-notes.cjs "${{ steps.meta.outputs.tag }}" > dist/release-notes.md
+          node tools/release-notes.cjs "$RELEASE_TAG" > dist/release-notes.md
           (cd dist && sha256sum *.ipk > SHA256SUMS)
 
       - name: Create release

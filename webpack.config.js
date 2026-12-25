@@ -38,8 +38,6 @@ const makeConfig = (env) => {
             : { [path.resolve(__dirname, 'src/perf_mon.js')]: false }),
           ...(isModern ? {
           // Strip global polyfills for modern build
-          'core-js-pure': false,
-          '@babel/runtime-corejs3': false,
           'regenerator-runtime': false,
           'regenerator-runtime/runtime': false,
           'whatwg-fetch': false,
@@ -88,9 +86,11 @@ const makeConfig = (env) => {
                 }]
                 // REMOVED missing '@babel/preset-typescript'
               ],
-              plugins: [
-                 // Use the plugin you already have installed instead of the preset
-                 ['@babel/plugin-transform-typescript', { strictMode: true }]
+              overrides: [
+                {
+                  test: /\.ts$/i,
+                  plugins: ['@babel/plugin-transform-typescript']
+                }
               ]
             } : {
               // LEGACY CONFIGURATION (Uses babel.config.js)
