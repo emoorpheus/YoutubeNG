@@ -33,6 +33,7 @@ function writePending() {
 export function addStyle(css, imports) {
   if (!style) {
     style = document.createElement('style');
+    style.setAttribute('data-ytng-own-style', '1');
     (document.head || document.documentElement).appendChild(style);
   }
   if (pending.length === 0) Promise.resolve().then(writePending);

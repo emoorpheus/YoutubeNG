@@ -16,6 +16,7 @@
 // is the original or voted below zero (a locked one always wins), with the
 // extension's own title formatter (src/vendor/dearrow).
 import { configRead, configAddChangeListener } from '../config.js';
+import { SYNTHETIC_KEY_FLAG, isWatchPage, isShortsPage } from '../utils.js';
 import { CACHE_LIMIT, DEARROW_CONFIG_KEYS, SWEEP_DELAY } from './constants.js';
 import { videos, nextGeneration } from './state.js';
 import { forgetThumbs, thumbsFull } from './thumbs.js';
@@ -126,7 +127,9 @@ DEARROW_CONFIG_KEYS.forEach((key) => {
 // cheapest sign that tiles may need patching again.
 document.addEventListener(
   'keydown',
-  () => {
+  (evt) => {
+    if (evt && evt[SYNTHETIC_KEY_FLAG]) return;
+    if (isWatchPage() || isShortsPage()) return;
     if (videos.size) scheduleSweep();
   },
   true

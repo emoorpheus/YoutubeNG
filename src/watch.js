@@ -46,6 +46,8 @@ class Watch {
     this._DEBOUNCE_DELAY = 50;
 	this._cachedPlayer = null;
     this._cachedOverlay = null;
+    this._lastOverlayMissAt = 0;
+    this._forceOverlayNext = false;
 
     // Bind methods
     this.onOledChange = this.onOledChange.bind(this);
@@ -94,7 +96,7 @@ class Watch {
         this._watch.textContent = clockText(new Date());
         
         // Safety check on the minute mark
-        this.updateVisibility();
+        this.updateVisibility(true);
       }
     };
 
@@ -110,8 +112,11 @@ class Watch {
     document.addEventListener('visibilitychange', this.onVisibility);
   }
 
-  updateVisibility() {
+  updateVisibility(forceOverlayCheck) {
     if (!this._watch) return;
+
+    const forceOverlay = forceOverlayCheck === true || this._forceOverlayNext;
+    this._forceOverlayNext = false;
 
     if (!this._cachedPlayer || !this._cachedPlayer.isConnected) {
         this._cachedPlayer = document.querySelector(this._PLAYER_SELECTOR);
@@ -124,12 +129,21 @@ class Watch {
       return;
     }
 
+    const active = document.activeElement;
     if (!this._cachedOverlay || !this._cachedOverlay.isConnected) {
-        this._cachedOverlay = document.querySelector(OVERLAY_DIALOG_SELECTOR);
+        this._cachedOverlay = null;
+        if (active && active.closest) {
+            const activeOverlay = active.closest(OVERLAY_DIALOG_SELECTOR);
+            if (activeOverlay) this._cachedOverlay = activeOverlay;
+        }
+        if (!this._cachedOverlay && (forceOverlay || (Date.now() - this._lastOverlayMissAt >= 500))) {
+            this._cachedOverlay = document.querySelector(OVERLAY_DIALOG_SELECTOR);
+            if (!this._cachedOverlay) this._lastOverlayMissAt = Date.now();
+        }
     }
 
     const isHybridFocused = this._cachedPlayer.getAttribute('hybridnavfocusable') === 'true';
-    const isPlayerElementActive = document.activeElement === this._cachedPlayer || document.activeElement === document.body;
+    const isPlayerElementActive = active === this._cachedPlayer || active === document.body;
     const isOverlayActive = !!this._cachedOverlay;
 
     const shouldHide = isHybridFocused || isPlayerElementActive || isOverlayActive;
@@ -145,6 +159,7 @@ class Watch {
     this.boundStateChange = (e) => {
       const state = e.detail.state;
       if (state === 1 || state === 2 || state === -1) {
+          this._forceOverlayNext = true;
           this.debouncedUpdate();
       }
     };
@@ -169,11 +184,7 @@ class Watch {
     }
     document.removeEventListener('visibilitychange', this.onVisibility);
     
-    // Note: Debounce internal timer is managed by closure in shared helper, 
-    // so strictly speaking we can't cancel it externally easily unless debounce returns a cancel method.
-    // For this use case (UI visibility), letting a pending check run once after destroy is harmless, 
-    // but the shared debounce usually doesn't expose cancel.
-    // If strict cleanup is needed, update the shared debounce to return { run, cancel }.
+    this.debouncedUpdate.cancel();
 
     configRemoveChangeListener('enableOledCareMode', this.onOledChange);
     

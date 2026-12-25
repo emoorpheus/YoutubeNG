@@ -21,6 +21,7 @@ import { isTrusted, resolveTitle, crowdsourcedTitle } from './titles.js';
 import { log } from './log.js';
 
 const queue = [];
+const retryTimers = new Set();
 let active = 0;
 // Called with the video when what its tiles should show changed (index.js).
 let onChange = () => {};
@@ -99,12 +100,15 @@ async function resolveThumb(videoId, video, gen, show) {
   /** Asks for the random frame again after the next delay, until it comes or the delays run out. */
   const retry = (delays) => {
     if (!delays.length) return;
-    setTimeout(async () => {
+    const id = setTimeout(async () => {
+      retryTimers.delete(id);
       if (gen !== currentGeneration()) return;
       const small = await loadThumb(url, videoId);
+      if (gen !== currentGeneration()) return;
       if (small) show(small);
       else retry(delays.slice(1));
     }, delays[0]);
+    retryTimers.add(id);
   };
   retry(RANDOM_FRAME_RETRIES_MS);
 }
@@ -192,4 +196,8 @@ export function queueLookups(ids) {
 /** Empties the queue (lookups already running finish, their output dropped by generation). */
 export function clearQueue() {
   queue.length = 0;
+  retryTimers.forEach((id) => {
+    clearTimeout(id);
+  });
+  retryTimers.clear();
 }

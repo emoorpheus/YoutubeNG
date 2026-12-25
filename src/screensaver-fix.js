@@ -8,6 +8,7 @@ import './decoder-stall.js';
 
 // Set to true when debugging the keep-alive / player-sizing logic.
 const DEBUG = false;
+const HAS_ABORT_CONTROLLER = typeof AbortController !== 'undefined';
 
 function isPlayerHidden(video) {
   return video.style.display == 'none' || (video.style.top && video.style.top.indexOf('-') === 0);
@@ -42,7 +43,8 @@ function setShortsKeepAlive(enable) {
 
         if (shortsBufferTimer) clearTimeout(shortsBufferTimer);
         shortsBufferTimer = window.setTimeout(() => {
-            sendKey(REMOTE_KEYS.YELLOW_ALT, target);
+            const bufTarget = target && target.isConnected ? target : (document.activeElement || document.body);
+            sendKey(REMOTE_KEYS.YELLOW_ALT, bufTarget);
             shortsBufferTimer = null;
         }, 250);
     }, 30000);
@@ -109,6 +111,14 @@ const playerCtrlObs = new MutationObserver((mutations) => {
 });
 
 let currentVideoElement = null;
+let videoWaitAbort = null;
+
+function abortVideoWait() {
+  if (videoWaitAbort) {
+    videoWaitAbort.abort();
+    videoWaitAbort = null;
+  }
+}
 
 const updateState = async () => {
   const isWatch = isWatchPage();
@@ -122,6 +132,7 @@ const updateState = async () => {
 
   // 1. Handle Shorts Mode
   if (newPageType === 'SHORTS') {
+    abortVideoWait();
     // Ensure Watch logic is disabled
     if (currentVideoElement) {
         playerCtrlObs.disconnect();
@@ -136,6 +147,7 @@ const updateState = async () => {
 
   // 3. Handle Watch Mode
   if (newPageType !== 'WATCH') {
+    abortVideoWait();
     // If we are here, it's 'OTHER'. Ensure watchers are off.
     playerCtrlObs.disconnect();
     currentVideoElement = null;
@@ -155,11 +167,19 @@ const updateState = async () => {
 
     // If not found immediately, use the waiter (scoped to root)
     if (!video) {
-         video = await waitForChildAdd(
-            searchRoot,
-            (node) => node instanceof HTMLVideoElement,
-            false
+      abortVideoWait();
+      const abortCtrl = HAS_ABORT_CONTROLLER ? new AbortController() : null;
+      videoWaitAbort = abortCtrl;
+      try {
+        video = await waitForChildAdd(
+          searchRoot,
+          (node) => node instanceof HTMLVideoElement,
+          false,
+          abortCtrl ? abortCtrl.signal : null
         );
+      } finally {
+        if (videoWaitAbort === abortCtrl) videoWaitAbort = null;
+      }
     }
     
     // Double check we are still on Watch page after await
@@ -180,6 +200,7 @@ const updateState = async () => {
       }
     }
   } catch (e) {
+    if (e && e.message === 'aborted') return;
     console.warn('[ScreensaverFix] Error attaching to video element:', e);
   }
 };
@@ -191,6 +212,7 @@ if(document.body) updateState();
 else document.addEventListener('DOMContentLoaded', updateState);
 
 window.addEventListener('beforeunload', () => {
+  abortVideoWait();
   playerCtrlObs.disconnect();
   window.removeEventListener('ytng-page-update', updateState);
   currentVideoElement = null;

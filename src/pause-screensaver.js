@@ -17,7 +17,9 @@
 import './pause-screensaver.css';
 import { configRead, configAddChangeListener } from './config.js';
 import { getVideo, isWatchPage, isShortsPage, SYNTHETIC_KEY_FLAG, SELECTORS } from './utils.js';
+import { isOptionsPanelVisible } from './ui-panel.js';
 
+const DEBUG = false;
 const MOVE_MS = 20000;
 const FADE_MS = 800;              // matches the transition in pause-screensaver.css
 const RELEASE_TIMEOUT_MS = 1500;  // safety net if the release never arrives
@@ -29,6 +31,7 @@ let box = null;
 let clock = null;
 let idleTimer = null;
 let moveTimer = null;
+let fadeTimer = null;
 let lastInput = Date.now();
 let heldKey = null;
 let releaseTimer = null;
@@ -67,11 +70,12 @@ function place() {
 function move() {
   if (!box) return;
   box.style.opacity = '0';
-  setTimeout(place, FADE_MS);
+  if (fadeTimer !== null) clearTimeout(fadeTimer);
+  fadeTimer = setTimeout(() => { fadeTimer = null; place(); }, FADE_MS);
 }
 
 function show() {
-  if (overlay || !document.body) return;
+  if (overlay || !document.body || isOptionsPanelVisible()) return;
   overlay = el('ytng-pause-saver');
   box = el('ytng-pause-saver-box');
   clock = el('ytng-pause-saver-clock');
@@ -87,6 +91,7 @@ function hide() {
   if (!overlay) return;
   clearInterval(moveTimer);
   moveTimer = null;
+  if (fadeTimer !== null) { clearTimeout(fadeTimer); fadeTimer = null; }
   if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
   overlay = box = clock = null;
 }
@@ -100,6 +105,7 @@ function arm() {
   if (!delay || overlay || !isPausedVideo()) return;
   const left = delay - (Date.now() - lastInput);
   if (left > 0) idleTimer = setTimeout(arm, left);
+  else if (isOptionsPanelVisible()) idleTimer = setTimeout(arm, delay);
   else if (!document.hidden) show();
 }
 
@@ -147,7 +153,7 @@ function onKey(evt) {
   if (evt.type !== 'keydown') return;
   lastInput = Date.now();
   if (!overlay) return;
-  console.info('[PauseSaver] woken by key ' + code);
+  if (DEBUG) console.info('[PauseSaver] woken by key ' + code);
   wake();
   swallow(evt);
   if (RESUME_KEYS.indexOf(code) !== -1) resume();

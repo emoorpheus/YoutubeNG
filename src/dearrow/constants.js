@@ -14,9 +14,9 @@ export const MAX_CONCURRENT = 4;
 export const CACHE_LIMIT = 1000;
 // How wide DeArrow's copies of thumbnails are drawn (16:9, never wider than the
 // source), following Max Thumbnail Quality so they match the tiles around
-// them: hqdefault's 480 while it is off, sddefault's 640 in Smooth (SD),
-// maxresdefault's 1280 in Original and Fast, which both reach it.
-export const COPY_WIDTHS = { off: 480, sd: 640, safe: 1280, eager: 1280 };
+// them: hqdefault's 480 while it is off, maxresdefault's 1280 in Original and
+// Fast, which both reach it.
+export const COPY_WIDTHS = { off: 480, safe: 1280, eager: 1280 };
 // Where canvas has no toBlob (webOS 3 and 4) the copies are data URLs,
 // strings in the page's own memory: kept at hqdefault's size there.
 export const DATA_URL_WIDTH = 480;

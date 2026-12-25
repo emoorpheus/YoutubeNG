@@ -8,8 +8,10 @@ import {
   DATA_URL_WIDTH,
   BLOB_BUDGET,
   DATA_URL_BUDGET,
-  CACHE_LIMIT
+  CACHE_LIMIT,
+  FETCH_TIMEOUT_MS
 } from './constants.js';
+import { currentGeneration } from './state.js';
 
 // copy width + ' ' + source URL -> the copy's URL
 const copies = new Map();
@@ -52,27 +54,62 @@ export function copyWidth() {
  * answers 204 for a frame it has not rendered yet) or cannot be drawn.
  */
 function drawCopy(url, videoId, width, key) {
+  const gen = currentGeneration();
   return new Promise((done) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
+    let settled = false;
+    let timer = null;
+    /** Clears the timeout and image event handlers. */
+    const cleanupImg = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      img.onload = null;
+      img.onerror = null;
+    };
+    /** Settles the promise at most once after detaching image listeners. */
+    const resolveOnce = (val) => {
+      if (settled) return;
+      settled = true;
+      cleanupImg();
+      done(val);
+    };
+    timer = setTimeout(() => {
+      if (settled) return;
+      cleanupImg();
+      img.src = '';
+      resolveOnce(null);
+    }, FETCH_TIMEOUT_MS);
     /** Not loaded (204 for a frame not rendered yet, a network error): no copy. */
-    img.onerror = () => done(null);
+    img.onerror = () => resolveOnce(null);
     /** Loaded: draws the copy. */
     img.onload = () => {
+      cleanupImg();
+      if (settled || gen !== currentGeneration()) {
+        resolveOnce(null);
+        return;
+      }
       const w = img.naturalWidth;
       const h = img.naturalHeight;
       if (!w || !h) {
-        done(null);
+        resolveOnce(null);
         return;
       }
       /** Remembers the copy and its weight, if there is one, and resolves with it. */
       const finish = (copy, weight) => {
+        if (settled || gen !== currentGeneration()) {
+          if (copy && copy.indexOf('blob:') === 0) URL.revokeObjectURL(copy);
+          resolveOnce(null);
+          return;
+        }
         if (copy) {
           copies.set(key, copy);
           thumbOwners.set(copy, videoId);
           keptWeight += weight;
         }
-        done(copy);
+        resolveOnce(copy);
       };
       try {
         const cropW = Math.min(w, (h * 16) / 9);
@@ -116,7 +153,9 @@ export function loadThumb(url, videoId) {
   if (!loading) {
     loading = drawCopy(url, videoId, width, key);
     loadingThumbs.set(key, loading);
-    loading.then(() => loadingThumbs.delete(key));
+    loading.then(() => {
+      if (loadingThumbs.get(key) === loading) loadingThumbs.delete(key);
+    });
   }
   return loading;
 }
@@ -128,5 +167,6 @@ export function forgetThumbs() {
   });
   copies.clear();
   thumbOwners.clear();
+  loadingThumbs.clear();
   keptWeight = 0;
 }

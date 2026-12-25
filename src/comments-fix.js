@@ -31,11 +31,14 @@
  * and may change in a future YouTube update.
  */
 
-import { COMMENTS_CLOSE_CLASSES, COMMENTS_PANEL_SELECTOR } from './yt-selectors.js';
+import { COMMENTS_CLOSE_CLASSES, COMMENTS_PANEL_SELECTOR, OVERLAY_DIALOG_SELECTOR } from './yt-selectors.js';
 
+const DEBUG = false;
 const CLOSE_CLASSES = COMMENTS_CLOSE_CLASSES;
 const FALLBACK_CSS =
-  'ytlr-animated-overlay.frHKed .AmQJbe, ytlr-animated-overlay.frHKed .AmQJbe * { display: revert !important; }';
+  CLOSE_CLASSES.map(
+    (cls) => `ytlr-animated-overlay.${cls} ${OVERLAY_DIALOG_SELECTOR}, ytlr-animated-overlay.${cls} ${OVERLAY_DIALOG_SELECTOR} *`
+  ).join(', ') + ' { display: revert !important; }';
 const MAX_SCANS = 3;           // focus-triggered scans
 const STARTUP_RETRY_MS = 1000;
 const STARTUP_MAX_TRIES = 30;  // ~30s for YouTube's stylesheets to show up
@@ -117,19 +120,21 @@ function applyFix(fromStartup) {
   if (!styleEl) {
     styleEl = document.createElement('style');
     styleEl.id = 'ytng-comments-close-fix';
+    styleEl.setAttribute('data-ytng-own-style', '1');
     (document.head || document.documentElement).appendChild(styleEl);
   }
 
   if (sels.length) {
     foundRules = true;
+    if (startupTimer !== null) { clearTimeout(startupTimer); startupTimer = null; }
     write(sels.map((s) =>
       s + ' { display: block !important; height: auto !important; width: auto !important;' +
       ' max-height: none !important; visibility: hidden !important; }'
     ).join('\n'));
-    console.info('[CommentsFix] Close-collapse override applied to: ' + sels.join(' , '));
+    if (DEBUG) console.info('[CommentsFix] Close-collapse override applied to: ' + sels.join(' , '));
   } else {
     write(FALLBACK_CSS);
-    if (!fromStartup) console.info('[CommentsFix] No collapsing close rule found (scan ' + scans + '/' + MAX_SCANS + '), using fallback');
+    if (!fromStartup && DEBUG) console.info('[CommentsFix] No collapsing close rule found (scan ' + scans + '/' + MAX_SCANS + '), using fallback');
   }
 }
 
@@ -148,9 +153,11 @@ function onFocusIn(e) {
 }
 
 let startupTries = 0;
+let startupTimer = null;
 function startupScan() {
+  startupTimer = null;
   applyFix(true);
-  if (!foundRules && ++startupTries < STARTUP_MAX_TRIES) setTimeout(startupScan, STARTUP_RETRY_MS);
+  if (!foundRules && ++startupTries < STARTUP_MAX_TRIES) startupTimer = setTimeout(startupScan, STARTUP_RETRY_MS);
 }
 
 if (typeof document !== 'undefined') {

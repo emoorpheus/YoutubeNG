@@ -1,7 +1,10 @@
 import { t, uiLanguage } from './i18n/index.js';
-import { configRead, configAddChangeListener } from './config.js';
-import { SYNTHETIC_KEY_FLAG } from './utils.js';
+import { configRead, configAddChangeListener, configRemoveChangeListener } from './config.js';
+import { SYNTHETIC_KEY_FLAG, sendKey, REMOTE_KEYS } from './utils.js';
 import './return-dislike.css';
+import { DESCRIPTION_PANEL_SELECTORS as SELECTORS } from './yt-selectors.js';
+
+const DEBUG = false;
 
 // Global cache for API responses
 const dislikeCache = new Map();
@@ -38,23 +41,6 @@ const DISLIKE_PLACEHOLDER = '\u2014'; // em dash
 const FETCH_MAX_RETRIES = 3;
 const FETCH_RETRY_BASE_MS = 1200;
 
-const SELECTORS = {
-    panel: 'ytlr-structured-description-content-renderer',
-    standardContainer: '.ytLrVideoDescriptionHeaderRendererFactoidContainer',
-    compactContainer: '.rznqCe',
-    stdFactoid: '.ytLrVideoDescriptionHeaderRendererFactoid',
-    stdValue: '.ytLrVideoDescriptionHeaderRendererValue',
-    stdLabel: '.ytLrVideoDescriptionHeaderRendererLabel',
-    cptFactoid: '.nOJlw',
-    cptValue: '.axf6h',
-    cptLabel: '.Ph2lNb',
-    menuItem: '[role="menuitem"]',
-    dynamicList: 'yt-dynamic-virtual-list',
-    focusState: 'zylon-focus',
-    legacyHighlight: 'bNqvrc',
-    focusedModifier: '--focused',
-    parentWrappers: 'ytlr-video-owner-renderer, ytlr-expandable-video-description-body-renderer, ytlr-comments-entry-point-renderer, ytlr-chapter-renderer'
-};
 
 class ReturnYouTubeDislike {
   constructor(videoID, enableDislikes = true) {
@@ -66,6 +52,7 @@ class ReturnYouTubeDislike {
     // "the request failed".
     this.dislikesValue = null;
     this.dislikeValueElement = null;
+    this.dislikeLabelElement = null;
     this.dislikeFactoidElement = null;
     // The stats row marked .ryd-ready, which return-dislike.css lays out.
     this.readyContainer = null;
@@ -94,6 +81,7 @@ class ReturnYouTubeDislike {
     this.handleFocusIn = this.handleFocusIn.bind(this);
     this.handleFocusOut = this.handleFocusOut.bind(this);
     this.handlePanelMutation = this.handlePanelMutation.bind(this);
+    this.refreshLocale = this.refreshLocale.bind(this);
 
     this.modeConfigs = {
         standard: {
@@ -112,9 +100,11 @@ class ReturnYouTubeDislike {
   }
 
   log(level, message) {
-    let args = [].slice.call(arguments, 2); 
+    if ((level === 'info' || level === 'debug') && !DEBUG) return;
+    let args = [].slice.call(arguments, 2);
     let prefix = '[RYD:' + this.videoID + '] [' + level.toUpperCase() + ']';
-    console.log.apply(console, [prefix, message].concat(args));
+    const fn = level === 'error' ? console.error : level === 'warn' ? console.warn : console.log;
+    fn.apply(console, [prefix, message].concat(args));
   }
 
   // --- Timer Management ---
@@ -138,6 +128,9 @@ class ReturnYouTubeDislike {
     this.log('info', 'Initializing...');
     try {
       this.setupNavigation();
+      if (typeof configAddChangeListener === 'function') {
+        configAddChangeListener('uiLanguage', this.refreshLocale);
+      }
 
       // Panel detection must not sit behind the network: a cold first request
       // to the RYD API can take seconds, up to the 8s race timeout.
@@ -227,18 +220,26 @@ class ReturnYouTubeDislike {
    * the network, so this turns the placeholder into the real number whenever
    * the fetch lands - first try or third.
    */
-  updateDislikeDisplay() {
+  updateDislikeDisplay(force = false) {
     const valueElement = this.dislikeValueElement;
     if (!valueElement || !valueElement.isConnected) return;
     const text = this.dislikesValue === null
       ? DISLIKE_PLACEHOLDER
       : this.formatNumber(this.dislikesValue);
-    if (valueElement.textContent === text) return;
+    if (!force && valueElement.textContent === text) return;
     valueElement.textContent = text;
     if (this.dislikeFactoidElement) {
       this.dislikeFactoidElement.setAttribute('aria-label', `${text} ${t('Dislikes')}`);
       this.compensateHeaderGrowth(this.dislikeFactoidElement.parentElement);
     }
+  }
+
+  refreshLocale() {
+    if (!this.active) return;
+    if (this.dislikeLabelElement && this.dislikeLabelElement.isConnected) {
+      this.dislikeLabelElement.textContent = t('Dislikes');
+    }
+    this.updateDislikeDisplay(true);
   }
 
   // YouTube measures each description row once, in the same task that renders
@@ -283,6 +284,7 @@ class ReturnYouTubeDislike {
       if (!style) {
         style = document.createElement('style');
         style.id = 'ryd-shift-style';
+        style.setAttribute('data-ytng-own-style', '1');
         document.head.appendChild(style);
       }
       const css = delta > 1
@@ -312,6 +314,7 @@ class ReturnYouTubeDislike {
   // between the poll body and handleFocusIn.
   resetPanelState() {
     this.dislikeValueElement = null;
+    this.dislikeLabelElement = null;
     this.dislikeFactoidElement = null;
     this.panelElement = null;
     this.isPanelFocused = false;
@@ -338,7 +341,6 @@ class ReturnYouTubeDislike {
     if (!this.active) return;
 
     this.stopBodyPoll();
-    if (this.bodyObserver) { this.bodyObserver.disconnect(); this.bodyObserver = null; }
 
     // Immediate check first — usually resolves without ever arming the timer.
     const existingPanel = document.querySelector(SELECTORS.panel);
@@ -479,10 +481,9 @@ class ReturnYouTubeDislike {
   handleFocusIn(e) {
       if (!this.active || this.isProgrammaticFocus) return;
 
-      // Defensive: if our cached panel is somehow stale (the bodyObserver
-      // normally clears panelElement on disconnect, but timing races can
-      // leave it stranded), drop the reference so the focusin fallback
-      // below can rebind to whatever's actually in the DOM now.
+      // Defensive: if our cached panel is somehow stale or disconnected, drop
+      // the reference so the focusin fallback below can rebind to whatever's
+      // actually in the DOM now.
       if (this.panelElement && !this.panelElement.isConnected) {
           this.resetPanelState();
           // Re-arm the bounded poll: the panel we were tracking is gone, so a
@@ -517,7 +518,7 @@ class ReturnYouTubeDislike {
   handleFocusOut(_e) {
 	  if (this.isProgrammaticFocus) return;
       // Delay to allow focus to land on new element
-      setTimeout(() => {
+      this.setTimeout(() => {
          if (!this.panelElement) return;
          
          const active = document.activeElement;
@@ -529,7 +530,7 @@ class ReturnYouTubeDislike {
              this.clearAllHighlights();
 			 this.isPanelFocused = false;
          }
-      }, 50);
+      }, 50, 'focusOut');
   }
 
   updateVisualState(targetItem) {
@@ -644,9 +645,9 @@ class ReturnYouTubeDislike {
               try { this.triggerEnter(current); } finally { this.dispatching = false; }
 
               // Cleanup visuals after click
-              setTimeout(() => {
+              this.setTimeout(() => {
                   this.clearAllHighlights(); // Use optimized clear
-              }, 100);
+              }, 100, 'enterCleanup');
           }
           return;
       }
@@ -679,17 +680,7 @@ class ReturnYouTubeDislike {
 
   triggerEnter(element) {
     if (!element) return;
-    const dispatchKey = (type) => {
-        const evt = document.createEvent('Event');
-        evt.initEvent(type, true, true);
-        evt.keyCode = 13;
-        evt.which = 13;
-        evt.key = 'Enter';
-        evt.code = 'Enter';
-        element.dispatchEvent(evt);
-    };
-    dispatchKey('keydown');
-    dispatchKey('keyup');
+    sendKey(REMOTE_KEYS.ENTER, element);
   }
 
   checkAndInjectDislike(panelElement) {
@@ -745,8 +736,9 @@ class ReturnYouTubeDislike {
         valueElement.textContent = dislikeText;
         labelElement.textContent = t('Dislikes');
         dislikeElement.setAttribute('aria-label', `${dislikeText} ${t('Dislikes')}`);
-        // Keep handles so updateDislikeDisplay() can fill this in later.
+        // Keep handles so updateDislikeDisplay() and refreshLocale() can fill this in later.
         this.dislikeValueElement = valueElement;
+        this.dislikeLabelElement = labelElement;
         this.dislikeFactoidElement = dislikeElement;
       }
 
@@ -785,8 +777,10 @@ class ReturnYouTubeDislike {
     this.observers.clear();
     
     this.stopBodyPoll();
-    if (this.bodyMutationRaf) cancelAnimationFrame(this.bodyMutationRaf);
     
+    if (typeof configRemoveChangeListener === 'function') {
+      configRemoveChangeListener('uiLanguage', this.refreshLocale);
+    }
     if (this.navigationActive) {
         window.removeEventListener('keydown', this.handleNavigation, { capture: true });
         document.removeEventListener('focusin', this.handleFocusIn, { capture: true });
@@ -803,6 +797,9 @@ class ReturnYouTubeDislike {
     }
     
     // Cleanup references
+    this.dislikeValueElement = null;
+    this.dislikeLabelElement = null;
+    this.dislikeFactoidElement = null;
     this.menuItemsCache = [];
     this.menuItemsMap.clear();
     this.lastFocusedElement = null;

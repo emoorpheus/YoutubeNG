@@ -135,12 +135,22 @@ if (typeof window !== 'undefined') {
 }
 
 export function debounce(func, wait) {
-  let timeout;
-  return function(...args) {
-    const context = this; 
+  let timeout = null;
+  const debounced = function(...args) {
+    const context = this;
     clearTimeout(timeout);
-    timeout = setTimeout(() => func.apply(context, args), wait);
+    timeout = setTimeout(() => {
+      timeout = null;
+      func.apply(context, args);
+    }, wait);
   };
+  debounced.cancel = () => {
+    if (timeout !== null) {
+      clearTimeout(timeout);
+      timeout = null;
+    }
+  };
+  return debounced;
 }
 
 let cachedGuestMode = null;

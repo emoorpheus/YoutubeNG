@@ -177,6 +177,11 @@ const idle =
     ? (cb) => window.requestIdleCallback(cb, { timeout: 500 })
     : (cb) => setTimeout(cb, 32);
 
+const cancelIdle =
+  typeof window.cancelIdleCallback === 'function'
+    ? (id) => window.cancelIdleCallback(id)
+    : (id) => clearTimeout(id);
+
 function debugLog(...args) {
   if (DEBUG) console.info('[ThumbQuality]', ...args);
 }
@@ -695,9 +700,14 @@ function imageExists(url) {
       return;
     }
     let settled = false;
+    let timer = null;
     const finish = (ok) => {
       if (settled) return;
       settled = true;
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
       img.onload = null;
       img.onerror = null;
       resolve(ok);
@@ -706,7 +716,7 @@ function imageExists(url) {
     // loads fine and has to be caught on its dimensions instead.
     img.onload = () => finish(img.naturalWidth > PLACEHOLDER_MAX_WIDTH);
     img.onerror = () => finish(false);
-    setTimeout(() => finish(false), PROBE_TIMEOUT);
+    timer = setTimeout(() => finish(false), PROBE_TIMEOUT);
     img.src = url;
   });
 }
@@ -781,7 +791,7 @@ function onProbeDone(videoId, rank) {
   applyCorrection(videoId, settled);
 
   // 2. Queue a DOM sweep for tiles that were already on screen.
-  if (ENABLE_LIVE_PROMOTION) {
+  if (enabled && ENABLE_LIVE_PROMOTION) {
     pendingPromotions.set(videoId, settled);
     if (!promoteTimer) promoteTimer = setTimeout(runPromotionSweep, PROMOTION_DEBOUNCE);
   }
@@ -1006,6 +1016,10 @@ export function cleanup() {
   promotionAttempts.clear();
   urgentBudget = 0;
   probeAttempted.clear();
+  if (probePump !== null) {
+    cancelIdle(probePump);
+    probePump = null;
+  }
   if (probeTimer) {
     clearTimeout(probeTimer);
     probeTimer = null;

@@ -50,16 +50,31 @@ const STATE_SELECTOR = /:hover|:focus|:active|zylon-focus/;
 const START_SCREEN = /#loader\b/;
 const BACKDROP_IMAGE = /gstatic\.com\/ytlr\/img\/[^)]*gradient/i;
 
+const OWN_STYLE_IDS = {
+  'sb-labels': true,
+  'ryd-shift-style': true,
+  'ytng-comments-close-fix': true
+};
+
 let enabled = false;
 let observer = null;
+let windowLoadAttached = false;
+const pendingElLoads = new Set(); // { el, fn }
 // Stylesheets already processed while enabled. Weakly: a rewritten <style>
-// (SponsorBlock's labels, every video) gets a new sheet, and the old one
-// must be free to go.
+// gets a new sheet, and the old one must be free to go.
 let swept = new WeakSet();
-const patched = []; // { style, prop, value, priority } - originals, for restore
+const patchedBySheet = new Map(); // CSSStyleSheet -> Array<{ style, prop, value, priority }>
 
-function patch(style, prop, value, priority = 'important') {
-  patched.push({
+function isOwnStyleNode(node) {
+  return !!(
+    node &&
+    node.nodeType === 1 &&
+    ((node.hasAttribute && node.hasAttribute('data-ytng-own-style')) || OWN_STYLE_IDS[node.id])
+  );
+}
+
+function patch(list, style, prop, value, priority = 'important') {
+  list.push({
     style,
     prop,
     value: style.getPropertyValue(prop),
@@ -74,51 +89,88 @@ function hasDarkText(style) {
   return !!m && (+m[1] + +m[2] + +m[3]) < 3 * 80;
 }
 
-function patchChip(style) {
+function patchChip(list, style) {
   if (hasDarkText(style)) return;
-  patch(style, 'background-color', CHIP_FILL, style.getPropertyPriority('background-color'));
+  patch(list, style, 'background-color', CHIP_FILL, style.getPropertyPriority('background-color'));
 }
 
-function sweepRules(rules) {
+function sweepRules(rules, list) {
   for (let i = 0; i < rules.length; i++) {
     const rule = rules[i];
     const style = rule.style;
     if (!style) {
-      if (rule.cssRules) sweepRules(rule.cssRules); // @media / @supports
+      if (rule.cssRules) sweepRules(rule.cssRules, list); // @media / @supports
       continue;
     }
     if (!rule.selectorText || STATE_SELECTOR.test(rule.selectorText) || START_SCREEN.test(rule.selectorText)) continue;
-    if (SURFACE_GREYS[style.backgroundColor]) patch(style, 'background-color', '#000');
-    else if (CHIP_GREYS[style.backgroundColor]) patchChip(style);
-    if (BACKDROP_IMAGE.test(style.backgroundImage)) patch(style, 'background-image', 'none');
+    if (SURFACE_GREYS[style.backgroundColor]) patch(list, style, 'background-color', '#000');
+    else if (CHIP_GREYS[style.backgroundColor]) patchChip(list, style);
+    if (BACKDROP_IMAGE.test(style.backgroundImage)) patch(list, style, 'background-image', 'none');
   }
 }
 
+function pruneDetachedSheets() {
+  if (patchedBySheet.size === 0) return;
+  const live = new Set();
+  const sheets = document.styleSheets;
+  for (let i = 0; i < sheets.length; i++) live.add(sheets[i]);
+  const stale = [];
+  patchedBySheet.forEach((_list, sheet) => {
+    if (!live.has(sheet)) stale.push(sheet);
+  });
+  for (let i = 0; i < stale.length; i++) patchedBySheet.delete(stale[i]);
+}
+
 function sweepSheet(sheet) {
-  if (!sheet || swept.has(sheet)) return;
+  if (!sheet || swept.has(sheet) || isOwnStyleNode(sheet.ownerNode)) return;
   let rules;
   try { rules = sheet.cssRules; } catch { return; } // cross-origin sheet
   if (!rules) return;
   swept.add(sheet);
-  sweepRules(rules);
+  const list = [];
+  sweepRules(rules, list);
+  if (list.length) patchedBySheet.set(sheet, list);
 }
 
 function sweepAll() {
+  pruneDetachedSheets();
   const sheets = document.styleSheets;
   for (let i = 0; i < sheets.length; i++) sweepSheet(sheets[i]);
 }
 
+function onWindowLoad() {
+  windowLoadAttached = false;
+  window.removeEventListener('load', onWindowLoad);
+  if (enabled) sweepAll();
+}
+
 function onHeadMutation(mutations) {
+  let needsPrune = false;
   for (let i = 0; i < mutations.length; i++) {
-    const added = mutations[i].addedNodes;
+    const mutation = mutations[i];
+    if (mutation.removedNodes && mutation.removedNodes.length > 0) needsPrune = true;
+    const added = mutation.addedNodes;
     for (let j = 0; j < added.length; j++) {
       const node = added[j];
       const el = node.nodeType === 1 ? node : node.parentNode;
-      if (!el || (el.tagName !== 'STYLE' && el.tagName !== 'LINK')) continue;
+      if (!el || (el.tagName !== 'STYLE' && el.tagName !== 'LINK') || isOwnStyleNode(el)) continue;
+      if (el.tagName === 'STYLE') needsPrune = true;
       if (el.sheet) sweepSheet(el.sheet);
-      else el.addEventListener('load', () => enabled && sweepSheet(el.sheet), { once: true });
+      else {
+        const entry = { el, fn: null };
+        entry.fn = () => {
+          el.removeEventListener('load', entry.fn);
+          el.removeEventListener('error', entry.fn);
+          pendingElLoads.delete(entry);
+          if (enabled && el.sheet) sweepSheet(el.sheet);
+        };
+        pendingElLoads.add(entry);
+        el.addEventListener('load', entry.fn);
+        el.addEventListener('error', entry.fn);
+      }
     }
   }
+  if (needsPrune) pruneDetachedSheets();
 }
 
 function setTrueBlack(on) {
@@ -132,15 +184,30 @@ function setTrueBlack(on) {
       observer.observe(document.head, { childList: true, subtree: true });
     }
     // YouTube keeps loading styles for a while after start-up.
-    window.addEventListener('load', () => enabled && sweepAll(), { once: true });
+    if (document.readyState !== 'complete' && !windowLoadAttached) {
+      window.addEventListener('load', onWindowLoad);
+      windowLoadAttached = true;
+    }
     return;
   }
   if (observer) { observer.disconnect(); observer = null; }
-  while (patched.length) {
-    const p = patched.pop();
-    if (p.value) p.style.setProperty(p.prop, p.value, p.priority);
-    else p.style.removeProperty(p.prop);
+  if (windowLoadAttached) {
+    window.removeEventListener('load', onWindowLoad);
+    windowLoadAttached = false;
   }
+  pendingElLoads.forEach((entry) => {
+    entry.el.removeEventListener('load', entry.fn);
+    entry.el.removeEventListener('error', entry.fn);
+  });
+  pendingElLoads.clear();
+  patchedBySheet.forEach((list) => {
+    while (list.length) {
+      const p = list.pop();
+      if (p.value) p.style.setProperty(p.prop, p.value, p.priority);
+      else p.style.removeProperty(p.prop);
+    }
+  });
+  patchedBySheet.clear();
   swept = new WeakSet();
 }
 
