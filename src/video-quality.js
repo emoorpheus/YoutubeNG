@@ -3,6 +3,11 @@ import { showNotification } from './notifications.js';
 import { isWebOS25 } from './webos-utils.js';
 import { sendKey, REMOTE_KEYS, SELECTORS, isWatchPage } from './utils.js';
 import { isQualityCappedBySpeed } from './speed-cap.js';
+import {
+  PLAYER_CONTROLS_SELECTOR,
+  PLAYER_CONTROLS_FOCUSED_CLASS,
+  PLAYER_CONTROLS_OVERLAY_SELECTOR
+} from './yt-selectors.js';
 
 const DEBUG = false;
 
@@ -31,6 +36,10 @@ let videoBeingProcessed = null;
 let kickstartInProgress = false;
 
 const qualitySetForVideo = new Set();
+const pendingTimers = new Set();
+const pendingRafs = new Set();
+let activeHideStyle = null;
+let kickstartSleepResolve = null;
 
 // webOS 25 first video fix
 let hasKickstarted = false;
@@ -42,6 +51,26 @@ const STATE_PLAYING = 1;
 // const STATE_PAUSED = 2;
 const STATE_BUFFERING = 3;
 // const STATE_CUED = 5;
+
+function trackTimeout(fn, ms) {
+  const id = setTimeout(() => {
+    pendingTimers.delete(id);
+    if (isDestroyed || !player) return;
+    fn();
+  }, ms);
+  pendingTimers.add(id);
+  return id;
+}
+
+function trackRaf(fn) {
+  const id = requestAnimationFrame(() => {
+    pendingRafs.delete(id);
+    if (isDestroyed || !player) return;
+    fn();
+  });
+  pendingRafs.add(id);
+  return id;
+}
 
 function isForceEnabled() {
   // Playback speed above 1x holds the video at 1080p (speed-cap.js).
@@ -71,23 +100,25 @@ async function ensurePlaybackStarts() {
         kickstartInProgress = false;
         if (DEBUG) console.info('[VideoQuality] ✅ Playback verified! Kickstart complete.');
         
-        requestAnimationFrame(() => {
-            const controls = document.querySelector('yt-focus-container[idomkey="controls"]');
-            const isControlsVisible = controls && controls.classList.contains('MFDzfe--focused');
+        trackRaf(() => {
+            const controls = document.querySelector(PLAYER_CONTROLS_SELECTOR);
+            const isControlsVisible = controls && controls.classList.contains(PLAYER_CONTROLS_FOCUSED_CLASS);
 
             if (isControlsVisible) {
                 if (DEBUG) console.info('[VideoQuality] 🎮 Controls are focused. Hiding and dismissing...');
 
                 const hideStyle = document.createElement('style');
-                hideStyle.textContent = '.GLc3cc { opacity: 0 !important; transition: opacity 0.1s; }';
+                hideStyle.textContent = `${PLAYER_CONTROLS_OVERLAY_SELECTOR} { opacity: 0 !important; transition: opacity 0.1s; }`;
                 document.head.appendChild(hideStyle);
+                activeHideStyle = hideStyle;
 
-                sendKey(REMOTE_KEYS.UP);                            
-                setTimeout(() => sendKey(REMOTE_KEYS.UP), 250);     
-                setTimeout(() => sendKey(REMOTE_KEYS.UP), 500);     
+                sendKey(REMOTE_KEYS.UP);
+                trackTimeout(() => sendKey(REMOTE_KEYS.UP), 250);
+                trackTimeout(() => sendKey(REMOTE_KEYS.UP), 500);
 
-                setTimeout(() => {
+                trackTimeout(() => {
                     if (hideStyle.isConnected) hideStyle.remove();
+                    if (activeHideStyle === hideStyle) activeHideStyle = null;
                 }, 750);
             }
         });
@@ -101,9 +132,23 @@ async function ensurePlaybackStarts() {
     } catch (e) {
       if (DEBUG) console.warn('[VideoQuality] Kick attempt failed:', e);
     }
-	
-	// eslint-disable-next-line no-await-in-loop
-    await new Promise(resolve => setTimeout(resolve, INTERVAL_MS));
+
+    let destroyedDuringSleep = false;
+    // eslint-disable-next-line no-await-in-loop
+    await new Promise((resolve) => {
+      const cancel = () => {
+        destroyedDuringSleep = true;
+        resolve();
+      };
+      kickstartSleepResolve = cancel;
+      const sleepId = setTimeout(() => {
+        pendingTimers.delete(sleepId);
+        if (kickstartSleepResolve === cancel) kickstartSleepResolve = null;
+        resolve();
+      }, INTERVAL_MS);
+      pendingTimers.add(sleepId);
+    });
+    if (destroyedDuringSleep) return;
   }
 
   kickstartInProgress = false;
@@ -223,7 +268,7 @@ function setQualityOnPlayer() {
 
 function notifyIfUpgraded(result) {
   if (result && result.upgraded) {
-    setTimeout(() => {
+    trackTimeout(() => {
       try {
         const finalQuality = player.getPlaybackQualityLabel?.() || result.newQuality || 'high quality';
         showNotification(`Video quality upgraded to ${finalQuality}`);
@@ -255,14 +300,14 @@ function interceptAndUpgradeQuality(videoId) {
     if (wasPlaying) player.pauseVideo?.();
   } catch { /* ignore */ }
   
-  requestAnimationFrame(() => {
+  trackRaf(() => {
     const result = setQualityOnPlayer();
     
     if (result.success) {
       qualitySetForVideo.add(videoId);
     }
     
-    requestAnimationFrame(() => {
+    trackRaf(() => {
       if (wasPlaying) {
         try {
           player.playVideo?.();
@@ -279,6 +324,17 @@ function handleStateChange(state) {
 
   const actualState = (state && state.data !== undefined) ? state.data : state;
 
+  let videoId = null;
+  try {
+    videoId = player.getVideoData?.()?.video_id || null;
+  } catch { /* ignore */ }
+
+  let isNewVideo = false;
+  if (videoId && videoId !== lastVideoId) {
+    lastVideoId = videoId;
+    isNewVideo = true;
+  }
+
   // Publish FIRST. This event is shared infrastructure: watch.js (clock
   // visibility) and sponsorblock.js (overlay cache invalidation, observer
   // re-arm, chain-skip re-arm, high-freq loop teardown) both subscribe to it.
@@ -287,19 +343,17 @@ function handleStateChange(state) {
     detail: { state: actualState, videoId: lastVideoId }
   }));
 
+  if (actualState === STATE_UNSTARTED || actualState === STATE_BUFFERING || actualState === STATE_PLAYING) {
+    ensurePlaybackStarts();
+  }
+
   // Everything below is quality forcing only.
   if (!_shouldForce) return;
 
   try {
-    const videoData = player.getVideoData?.();
-    const videoId = videoData?.video_id;
-    
     if (!videoId) return;
     
-    const isNewVideo = videoId !== lastVideoId;
-    
     if (isNewVideo) {
-      lastVideoId = videoId;
       DEBUG && console.info('[VideoQuality] 🎬 New video:', videoId);
       
       if (actualState === STATE_UNSTARTED) {
@@ -307,10 +361,7 @@ function handleStateChange(state) {
       }
     }
     
-    if (qualitySetForVideo.has(videoId)) {
-      if (actualState === STATE_PLAYING) ensurePlaybackStarts();
-      return;
-    }
+    if (qualitySetForVideo.has(videoId)) return;
     
     switch (actualState) {
         // Identical handling: setQualityOnPlayer() already short-circuits when
@@ -332,8 +383,6 @@ function handleStateChange(state) {
             }
             break;
     }
-
-	ensurePlaybackStarts();
   } catch (e) {
     DEBUG && console.warn('[VideoQuality] Error in state change handler:', e);
   }
@@ -377,6 +426,22 @@ export function destroyVideoQuality() {
   }
   
   stopStatePolling();
+
+  pendingTimers.forEach((id) => { clearTimeout(id); });
+  pendingTimers.clear();
+  pendingRafs.forEach((id) => { cancelAnimationFrame(id); });
+  pendingRafs.clear();
+
+  if (kickstartSleepResolve) {
+    const resolveSleep = kickstartSleepResolve;
+    kickstartSleepResolve = null;
+    resolveSleep();
+  }
+
+  if (activeHideStyle) {
+    if (activeHideStyle.isConnected) activeHideStyle.remove();
+    activeHideStyle = null;
+  }
   
   if (player) {
     try {
@@ -475,9 +540,13 @@ export function initVideoQuality() {
       initTimer = null;
       return;
     }
-    if (attach() || attempts++ >= 50) {
+    if (attach()) {
       clearTimeout(initTimer);
       initTimer = null;
+    } else if (attempts++ >= 50) {
+      clearTimeout(initTimer);
+      initTimer = null;
+      _isWatchPageCached = false;
     } else {
       initTimer = setTimeout(poll, 200);
     }
@@ -489,11 +558,12 @@ export function initVideoQuality() {
 function handleNavigation(event) {
   const isWatch = (event?.detail?.pageType === 'watch') || isWatchPage();
   
-  if (isWatch && !_isWatchPageCached) {
-    DEBUG && console.info('[VideoQuality] Navigation: Entering watch page');
-    setTimeout(initVideoQuality, 0); 
-    
-  } else if (!isWatch && _isWatchPageCached) {
+  if (isWatch) {
+    if (!_isWatchPageCached || (!player && !initTimer)) {
+      DEBUG && console.info('[VideoQuality] Navigation: Entering watch page');
+      initVideoQuality();
+    }
+  } else if (_isWatchPageCached || player || initTimer) {
     DEBUG && console.info('[VideoQuality] Navigation: Leaving watch page');
     destroyVideoQuality();
   }

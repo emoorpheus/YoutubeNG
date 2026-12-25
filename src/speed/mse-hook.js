@@ -65,7 +65,7 @@ export class SpeedTimeMap {
   }
 }
 
-export function attachElementShim(el, timeMap, { onRateRequest }) {
+export function attachElementShim(el, timeMap, { onRateRequest, onDetach }) {
   if (timeMap.speed === 1) return { detach: () => {}, isAttached: () => false };
 
   const originals = {};
@@ -154,6 +154,7 @@ export function attachElementShim(el, timeMap, { onRateRequest }) {
       // Actually we just delete the own properties to fallback to prototype chain
       delete el[prop];
     }
+    if (onDetach) onDetach();
   }
 
   return { detach, isAttached: () => !detached };
@@ -178,6 +179,7 @@ export function installMseHook(
   const urlToMs = new Map();
   const msToEl = new WeakMap();
   const elToShim = new WeakMap();
+  const activeShims = new Set();
   // The speed is decided once, at the first addSourceBuffer of a MediaSource,
   // and remembered even when it is 1: a later change of getSpeed() must not
   // turn half of the SourceBuffers of the same MediaSource into fakes.
@@ -188,9 +190,27 @@ export function installMseHook(
   function attach(el, session) {
     const cur = elToShim.get(el);
     if (cur && cur.session === session && cur.shim.isAttached()) return;
-    if (cur && cur.shim.isAttached()) cur.shim.detach();
-    const shim = attachElementShim(el, session.timeMap, { onRateRequest });
-    elToShim.set(el, { shim, session });
+    if (cur) {
+      if (cur.shim.isAttached()) cur.shim.detach();
+      activeShims.delete(cur.shim);
+    }
+    let tracked = null;
+    const shim = attachElementShim(el, session.timeMap, {
+      onRateRequest,
+      onDetach: () => {
+        if (tracked) activeShims.delete(tracked);
+      }
+    });
+    const origDetach = shim.detach;
+    tracked = {
+      detach() {
+        activeShims.delete(tracked);
+        origDetach();
+      },
+      isAttached: shim.isAttached
+    };
+    elToShim.set(el, { shim: tracked, session });
+    if (tracked.isAttached()) activeShims.add(tracked);
   }
 
   win.URL.createObjectURL = function (obj) {
@@ -449,6 +469,11 @@ export function installMseHook(
   }
 
   function uninstall() {
+    Array.from(activeShims).forEach((s) => {
+      s.detach();
+    });
+    activeShims.clear();
+    urlToMs.clear();
     win.MediaSource.prototype.addSourceBuffer = origAddSourceBuffer;
     win.URL.createObjectURL = origCreateObjectURL;
     win.URL.revokeObjectURL = origRevokeObjectURL;
@@ -539,7 +564,9 @@ export function installMseHook(
       this.updating = true;
       this.dispatchEvent(new win.Event('updatestart'));
 
-      const chunk = new Uint8Array(data);
+      const chunk = ArrayBuffer.isView(data)
+        ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+        : new Uint8Array(data);
       const u8 = new Uint8Array(this.rest.length + chunk.length);
       u8.set(this.rest, 0);
       u8.set(chunk, this.rest.length);

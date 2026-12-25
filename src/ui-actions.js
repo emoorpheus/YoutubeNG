@@ -13,7 +13,23 @@ import {
   WATCH_OVERLAY_SELECTOR
 } from './yt-selectors.js';
 
+const DEBUG = false;
+
 let oledKeepAliveTimer = null;
+let oledKeepAliveSubTimer = null;
+
+function stopOledKeepAlive() {
+  if (oledKeepAliveTimer) {
+    clearInterval(oledKeepAliveTimer);
+    oledKeepAliveTimer = null;
+  }
+  if (oledKeepAliveSubTimer) {
+    clearTimeout(oledKeepAliveSubTimer);
+    oledKeepAliveSubTimer = null;
+  }
+}
+
+window.addEventListener('beforeunload', stopOledKeepAlive);
 
 // Seek Burst Variables
 let seekAccumulator = 0;
@@ -47,7 +63,22 @@ function resolveCached(cacheKey, selectors) {
   return null;
 }
 
+function clearSeekBurst() {
+  if (seekApplyTimer) {
+    clearTimeout(seekApplyTimer);
+    seekApplyTimer = null;
+  }
+  if (seekResetTimer) {
+    clearTimeout(seekResetTimer);
+    seekResetTimer = null;
+  }
+  seekAccumulator = 0;
+  pendingSeekOffset = 0;
+  activeSeekNotification = null;
+}
+
 window.addEventListener('ytng-page-update', (e) => {
+  clearSeekBurst();
   if (e.detail.isWatch) {
     cachedSelectors.comments = null;
     cachedSelectors.description = null;
@@ -56,7 +87,7 @@ window.addEventListener('ytng-page-update', (e) => {
 });
 
 const simulateBack = () => {
-  console.log('[Shortcut] Simulating Back/Escape...');
+  if (DEBUG) console.log('[Shortcut] Simulating Back/Escape...');
   sendKey(REMOTE_KEYS.BACK);
 };
 
@@ -91,7 +122,7 @@ export async function skipChapter(direction = 'next') {
   let chapterEls = getChapterEls();
 
   if (chapterEls.length === 0 && !skipChapter.hasForced) {
-    console.log('[Chapters] No chapters found. Forcing UI...');
+    if (DEBUG) console.log('[Chapters] No chapters found. Forcing UI...');
     skipChapter.hasForced = true;
     wasForcedNow = true;
     showNotification('Loading chapters...');
@@ -207,8 +238,19 @@ export function performBurstSeek(seconds, video) {
   if (seekApplyTimer) clearTimeout(seekApplyTimer);
 
   seekApplyTimer = setTimeout(() => {
+    seekApplyTimer = null;
+    if (!video.isConnected) {
+      pendingSeekOffset = 0;
+      return;
+    }
     if (pendingSeekOffset !== 0) {
-      video.currentTime += pendingSeekOffset;
+      let target = video.currentTime + pendingSeekOffset;
+      if (isFinite(video.duration) && video.duration >= 0) {
+        target = Math.min(video.duration, Math.max(0, target));
+      } else {
+        target = Math.max(0, target);
+      }
+      video.currentTime = target;
       pendingSeekOffset = 0;
     }
   }, 200);
@@ -226,7 +268,7 @@ function triggerInternal(element, name) {
   let success = false;
   try {
     element.click();
-    console.log(`[Shortcut] Standard click triggered for ${name}`);
+    if (DEBUG) console.log(`[Shortcut] Standard click triggered for ${name}`);
     success = true;
   } catch (e) {
     console.warn(`[Shortcut] Standard click failed for ${name}:`, e);
@@ -234,7 +276,7 @@ function triggerInternal(element, name) {
 
   const instance = element.__instance;
   if (instance && typeof instance.onSelect === 'function') {
-    console.log(`[Shortcut] Also calling internal onSelect() for ${name}`);
+    if (DEBUG) console.log(`[Shortcut] Also calling internal onSelect() for ${name}`);
     try {
       const mockEvent = {
         type: 'click',
@@ -353,7 +395,7 @@ export function toggleDescriptionLogic() {
   else if (triggerInternal(target, 'Description')) {
     setTimeout(() => {
       if (window.returnYouTubeDislike) {
-        console.log('[Shortcut] Manually triggering RYD check for description panel...');
+        if (DEBUG) console.log('[Shortcut] Manually triggering RYD check for description panel...');
         window.returnYouTubeDislike.observeBodyForPanel();
       }
     }, 350);
@@ -387,7 +429,7 @@ export function refreshPageLogic() {
   };
 
   const appRoot = document.querySelector('ytlr-app') || document.body;
-  console.log('[Shortcut] Triggering soft reload...');
+  if (DEBUG) console.log('[Shortcut] Triggering soft reload...');
 
   appRoot.dispatchEvent(
     new CustomEvent('innertube-command', {
@@ -424,33 +466,31 @@ export function playPauseLogic(video, setDebounceTime) {
     const controls = document.querySelector(PLAYER_CONTROLS_SELECTOR);
     const isControlsVisible = controls && controls.classList.contains('zylon-focus');
 
-    if (!isControlsVisible) {
+    if (!isControlsVisible && !isShortsPage()) {
       const watchOverlay = document.querySelector(WATCH_OVERLAY_SELECTOR);
 
       document.body.classList.add('ytng-hide-controls');
       if (watchOverlay) watchOverlay.style.opacity = '0';
 
-      if (!isShortsPage()) {
-        if (!isEngagementPanelVisible()) {
-          if (typeof setDebounceTime === 'function') setDebounceTime(650);
+      if (!isEngagementPanelVisible()) {
+        if (typeof setDebounceTime === 'function') setDebounceTime(650);
 
-          if (document.activeElement && typeof document.activeElement.blur === 'function') {
-            document.activeElement.blur();
-          }
-
-          setTimeout(() => {
-            const currentControls = document.querySelector(PLAYER_CONTROLS_SELECTOR);
-            if (currentControls && currentControls.classList.contains('zylon-focus')) {
-              sendKey(REMOTE_KEYS.BACK, document.activeElement);
-            }
-          }, 250);
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+          document.activeElement.blur();
         }
 
         setTimeout(() => {
-          document.body.classList.remove('ytng-hide-controls');
-          if (watchOverlay) watchOverlay.style.opacity = '';
-        }, 750);
+          const currentControls = document.querySelector(PLAYER_CONTROLS_SELECTOR);
+          if (currentControls && currentControls.classList.contains('zylon-focus')) {
+            sendKey(REMOTE_KEYS.BACK, document.activeElement);
+          }
+        }, 250);
       }
+
+      setTimeout(() => {
+        document.body.classList.remove('ytng-hide-controls');
+        if (watchOverlay) watchOverlay.style.opacity = '';
+      }, 750);
     }
   }
 }
@@ -459,10 +499,7 @@ export function toggleOledOverlay(isPanelOpen, closePanel) {
   let overlay = document.getElementById('oled-black-overlay');
   if (overlay) {
     overlay.remove();
-    if (oledKeepAliveTimer) {
-      clearInterval(oledKeepAliveTimer);
-      oledKeepAliveTimer = null;
-    }
+    stopOledKeepAlive();
     showNotification('OLED Mode Deactivated');
   } else {
     if (isPanelOpen) closePanel();
@@ -477,9 +514,16 @@ export function toggleOledOverlay(isPanelOpen, closePanel) {
     overlay.style.zIndex = '9999';
     document.body.appendChild(overlay);
 
+    stopOledKeepAlive();
     oledKeepAliveTimer = setInterval(() => {
-      sendKey(REMOTE_KEYS.UP);
-      setTimeout(() => sendKey(REMOTE_KEYS.UP), 250);
+      if (document.hidden) return;
+      const target = document.activeElement || document.body;
+      sendKey(REMOTE_KEYS.YELLOW, target);
+      if (oledKeepAliveSubTimer) clearTimeout(oledKeepAliveSubTimer);
+      oledKeepAliveSubTimer = setTimeout(() => {
+        sendKey(REMOTE_KEYS.YELLOW_ALT, target);
+        oledKeepAliveSubTimer = null;
+      }, 250);
     }, 30 * 60 * 1000);
     showNotification('OLED Mode Activated');
   }

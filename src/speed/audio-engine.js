@@ -353,7 +353,7 @@ export class AudioEngine {
   }
 
   onAudioData(data) {
-    if (this.failed) {
+    if (this.failed || this.destroyed) {
       data.close();
       return;
     }
@@ -368,8 +368,20 @@ export class AudioEngine {
     }
     data.close();
 
-    this.pcm.push({ t, n, rate, ch: chs });
-    this.pcm.sort((a, b) => a.t - b.t);
+    const entry = { t, n, rate, ch: chs };
+    const len = this.pcm.length;
+    if (!len || t >= this.pcm[len - 1].t) {
+      this.pcm.push(entry);
+    } else {
+      let lo = 0;
+      let hi = len;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (this.pcm[mid].t <= t) lo = mid + 1;
+        else hi = mid;
+      }
+      this.pcm.splice(lo, 0, entry);
+    }
   }
 
   pumpDecoder() {
@@ -393,7 +405,12 @@ export class AudioEngine {
       const key = `${this.decodeGen}:${c.pts}`;
       if (!this.sentToDecoder.has(key)) {
         this.sentToDecoder.add(key);
-        this.decoder.decode(c.chunk);
+        try {
+          this.decoder.decode(c.chunk);
+        } catch (e) {
+          this.reportError(e);
+          break;
+        }
       }
     }
   }

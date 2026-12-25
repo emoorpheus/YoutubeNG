@@ -170,10 +170,21 @@ const ABOVE_1080 = ['highres', 'hd2160', 'hd1440'];
  * the 1080p cap is set again too: the reload drops it. Ported from YTAF 0.8.5
  * beta 2 (features/playback-speed/controller.js).
  */
-function restorePosition(win, player, at, capped) {
-  if (typeof player.getPlayerState !== 'function' || typeof win.setInterval !== 'function') return;
+function restorePosition(win, player, at, capped, onDone) {
+  if (typeof player.getPlayerState !== 'function' || typeof win.setInterval !== 'function') {
+    if (onDone) onDone();
+    return () => {};
+  }
+  let active = true;
   let tries = 40;
+  const finish = () => {
+    if (!active) return;
+    active = false;
+    win.clearInterval(timer);
+    if (onDone) onDone();
+  };
   const timer = win.setInterval(() => {
+    if (!active) return;
     let state;
     let now;
     try {
@@ -185,18 +196,46 @@ function restorePosition(win, player, at, capped) {
     if (state === PLAYING) {
       if (Math.abs(now - at) > 2) player.seekTo(at, true);
       if (capped()) player.setPlaybackQualityRange('hd1080', 'hd1080');
-      win.clearInterval(timer);
+      finish();
     } else if (--tries <= 0 || state === null) {
-      win.clearInterval(timer);
+      finish();
     }
   }, 250);
+  return () => {
+    if (!active) return;
+    active = false;
+    win.clearInterval(timer);
+  };
 }
 
 export function createSpeedController({ win, getPlayer, notify, configRead }) {
   let currentSpeed = 1;
   let activeSink = null;
   let pending = null;
+  let cancelRestore = null;
+  let rateSyncTimer = null;
+  let reloadingToPos = null;
   let lastReloadAt = 0;
+
+  function clearReloadSyncs() {
+    if (cancelRestore) {
+      cancelRestore();
+      cancelRestore = null;
+    }
+    if (rateSyncTimer !== null) {
+      win.clearTimeout(rateSyncTimer);
+      rateSyncTimer = null;
+    }
+  }
+
+  function cancelPendingSyncs() {
+    if (pending) {
+      win.clearTimeout(pending.timer);
+      pending = null;
+    }
+    reloadingToPos = null;
+    clearReloadSyncs();
+  }
 
   function isSupported() {
     return typeof win.AudioDecoder !== 'undefined';
@@ -230,7 +269,8 @@ export function createSpeedController({ win, getPlayer, notify, configRead }) {
     if (pending) {
       win.clearTimeout(pending.timer);
     } else {
-      pending = { position: position(player), fromSpeed, timer: null };
+      const targetPos = reloadingToPos !== null ? reloadingToPos : position(player);
+      pending = { position: targetPos, fromSpeed, timer: null };
     }
     if (immediate) {
       const p = pending;
@@ -246,13 +286,20 @@ export function createSpeedController({ win, getPlayer, notify, configRead }) {
   }
 
   function applyReload({ position: at, fromSpeed }) {
+    clearReloadSyncs();
     // Back where the burst started: the playing MediaSource is already right.
-    if (currentSpeed === fromSpeed) return;
+    if (currentSpeed === fromSpeed) {
+      reloadingToPos = null;
+      return;
+    }
     // Stop any previous Web Audio engine immediately so it doesn't keep playing
     // while the new MediaSource is being set up.
     releaseAudioSink();
     const player = getPlayer();
-    if (!player) return;
+    if (!player) {
+      reloadingToPos = null;
+      return;
+    }
     if (currentSpeed > CAP_ABOVE) {
       player.setPlaybackQualityRange('hd1080', 'hd1080');
     } else if (fromSpeed > CAP_ABOVE) {
@@ -260,15 +307,28 @@ export function createSpeedController({ win, getPlayer, notify, configRead }) {
       player.setPlaybackQualityRange(quality, quality);
     }
     const videoData = player.getVideoData && player.getVideoData();
-    if (!videoData || !videoData.video_id) return;
+    if (!videoData || !videoData.video_id) {
+      reloadingToPos = null;
+      return;
+    }
     lastReloadAt = Date.now();
+    reloadingToPos = at;
     player.loadVideoById(videoData.video_id, at);
-    restorePosition(win, player, at, () => currentSpeed > CAP_ABOVE);
+    cancelRestore = restorePosition(
+      win,
+      player,
+      at,
+      () => currentSpeed > CAP_ABOVE,
+      () => {
+        if (reloadingToPos === at) reloadingToPos = null;
+      }
+    );
     // If YouTube's own menu is bound (native-menu.js), keep what it shows in
     // line with the real speed once the reloaded video has started.
     const setRate = player.__ytngOriginalSetPlaybackRate;
     if (setRate && typeof player.getPlaybackRate === 'function') {
-      win.setTimeout(() => {
+      rateSyncTimer = win.setTimeout(() => {
+        rateSyncTimer = null;
         try {
           if (player.getPlaybackRate() !== currentSpeed)
             setRate.call(player, currentSpeed);
@@ -368,6 +428,15 @@ export function createSpeedController({ win, getPlayer, notify, configRead }) {
     // accept both.
     const code = evt.keyCode || evt.charCode;
     if (code === 405 || code === 170) {
+      const panel = win.document && win.document.querySelector('.ytng-ui-container');
+      if (panel && panel.style.display !== 'none') return false;
+      const body = win.document && win.document.body;
+      const onVideoPage = !!(
+        body &&
+        (body.classList.contains(SELECTORS.WATCH_PAGE_CLASS) ||
+          body.classList.contains(SELECTORS.SHORTS_PAGE_CLASS))
+      );
+      if (!onVideoPage) return false;
       if (evt.type === 'keydown') {
         evt.preventDefault();
         if (evt.stopPropagation) evt.stopPropagation();
@@ -397,6 +466,7 @@ export function createSpeedController({ win, getPlayer, notify, configRead }) {
     onError,
     createAudioSink,
     releaseAudioSink,
+    cancelPending: cancelPendingSyncs,
     handleKey
   };
 }
@@ -446,7 +516,11 @@ export function installSpeedFeature(win, { notify, configRead: cfgRead, getPlaye
   };
   startBindTimer();
 
+  const onHashChange = () => ctrl.cancelPending();
+  win.addEventListener('hashchange', onHashChange);
+
   const onPageUpdate = (evt) => {
+    ctrl.cancelPending();
     if (evt && evt.detail && evt.detail.isWatch) startBindTimer();
   };
   win.addEventListener('ytng-page-update', onPageUpdate);
@@ -476,12 +550,14 @@ export function installSpeedFeature(win, { notify, configRead: cfgRead, getPlaye
   return {
     controller: ctrl,
     uninstall() {
+      ctrl.cancelPending();
       ctrl.releaseAudioSink();
       setQualityCappedBySpeed(false);
       mseHook.uninstall();
       restoreMenu();
       restoreButton();
       stopBindTimer();
+      win.removeEventListener('hashchange', onHashChange);
       win.removeEventListener('ytng-page-update', onPageUpdate);
       win.removeEventListener('yt-player-state-change', stateHandler);
       win.document.removeEventListener('keydown', keyHandler, true);

@@ -2,12 +2,12 @@ import { configAddChangeListener, configRead } from './config.js';
 import './ui.css';
 import './auto-login.js';
 import './return-dislike.js';
-import { initVideoQuality } from './video-quality.js';
+import './video-quality.js';
 import { initLogoStyle } from './logo-style.js';
 import { initPlaybackSpeed } from './playback-speed.js';
 import { syncAdblockHook, syncTrackingBlock } from './adblock.js';
 import { showNotification as _showNotification } from './notifications.js';
-import { initGlobalStyles, syncOledShelfOpacity, applyOledMode, applyTheme } from './ui-styles.js';
+import { initGlobalStyles, syncOledShelfOpacity, applyOledMode } from './ui-styles.js';
 import './ui-panel.js';
 import { initShortcuts } from './ui-shortcuts.js';
 
@@ -16,7 +16,6 @@ export const showNotification = _showNotification;
 
 // --- Start-up ---
 initGlobalStyles();
-initVideoQuality();
 initLogoStyle();
 initPlaybackSpeed();
 initShortcuts();
@@ -24,9 +23,6 @@ initShortcuts();
 // Initial apply (will skip UI elements if they don't exist yet, but handle global styles)
 applyOledMode(configRead('enableOledCareMode'));
 configAddChangeListener('enableOledCareMode', (evt) => applyOledMode(evt.detail.newValue));
-
-applyTheme(configRead('uiTheme'));
-configAddChangeListener('uiTheme', (evt) => applyTheme(evt.detail.newValue));
 
 configAddChangeListener('enableAdBlock', () => {
   syncAdblockHook();
