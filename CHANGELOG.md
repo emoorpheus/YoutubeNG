@@ -4,6 +4,8 @@ Until the first GitHub release, 1.0.0, test builds are numbered 1.0.0 pre-releas
 
 ## Unreleased
 
+## 1.2.1
+
 Remediation audit across playback, speed, SponsorBlock, UI/OLED, DeArrow, TypeScript modules, build/CI, and headless tests:
 
 - **Playback & Video Quality:** removed unconditional `initVideoQuality()` on Home so `_isWatchPageCached` cannot stick after idling on Home; updated `lastVideoId` and ran `ensurePlaybackStarts()` before the `_shouldForce` gate; tracked and cleared timers, rAFs, and `hideStyle` in `destroyVideoQuality()`.
