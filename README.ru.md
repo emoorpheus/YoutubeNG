@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/emoorpheus/YoutubeNG/releases/latest"><img src="https://img.shields.io/badge/релиз-v1.2.1-red.svg?style=flat-square" alt="Последний релиз" /></a>
+  <a href="https://github.com/emoorpheus/YoutubeNG/releases/latest"><img src="https://img.shields.io/badge/релиз-v1.2.2-red.svg?style=flat-square" alt="Последний релиз" /></a>
   <img src="https://img.shields.io/badge/webOS-3.0%2B%20%7C%2022%2B-brightgreen.svg?style=flat-square" alt="Поддерживаемые webOS" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/лицензия-GPL--3.0-blue.svg?style=flat-square" alt="Лицензия" /></a>
   <img src="https://img.shields.io/badge/язык-Русский%20%7C%20English-orange.svg?style=flat-square" alt="Языки" />
@@ -75,8 +75,8 @@
 
 | Файл пакета | Поддерживаемая webOS | Модели ТВ | Размер |
 |---|---|---|---|
-| **`youtube.nextgen_1.2.1_all_webOS22.ipk`** | **webOS 22+ (platform 7.x+)** | Модели 2022, 2023, 2024, 2025, 2026+ гг. (Chromium 87+) | **~110 КБ** *(Максимально быстрый)* |
-| **`youtube.nextgen_1.2.1_all.ipk`** | **webOS 3.0 – 6.x** | Старые модели и классические версии (Chromium 38+) | **~127 КБ** *(Содержит полифилы)* |
+| **`youtube.nextgen_1.2.2_all_webOS22.ipk`** | **webOS 22+ (platform 7.x+)** | Модели 2022, 2023, 2024, 2025, 2026+ гг. (Chromium 87+) | **~110 КБ** *(Максимально быстрый)* |
+| **`youtube.nextgen_1.2.2_all.ipk`** | **webOS 3.0 – 6.x** | Старые модели и классические версии (Chromium 38+) | **~127 КБ** *(Содержит полифилы)* |
 
 ---
 
@@ -91,13 +91,13 @@
 
 ### Способ 2: Через консоль webOS CLI (ares-cli)
 ```bash
-ares-install -d tv youtube.nextgen_1.2.1_all_webOS22.ipk
+ares-install -d tv youtube.nextgen_1.2.2_all_webOS22.ipk
 ares-launch -d tv youtube.nextgen
 ```
 
 ### Способ 3: Для ТВ с Root-доступом по SSH
 ```bash
-scp youtube.nextgen_1.2.1_all_webOS22.ipk root@TV_IP:/tmp/ng.ipk
+scp youtube.nextgen_1.2.2_all_webOS22.ipk root@TV_IP:/tmp/ng.ipk
 ssh root@TV_IP 'luna-send -n 1 luna://com.webos.appInstallService/dev/install "{\"id\":\"youtube.nextgen\",\"ipkUrl\":\"/tmp/ng.ipk\",\"subscribe\":false}"'
 ```
 
@@ -150,8 +150,8 @@ npm run package:all
 ```
 
 Собранные файлы появятся в каталоге `dist/`:
-- `dist/youtube.nextgen_1.2.1_all.ipk`
-- `dist/youtube.nextgen_1.2.1_all_webOS22.ipk`
+- `dist/youtube.nextgen_1.2.2_all.ipk`
+- `dist/youtube.nextgen_1.2.2_all_webOS22.ipk`
 
 ---
 

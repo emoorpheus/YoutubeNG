@@ -4,6 +4,22 @@ Until the first GitHub release, 1.0.0, test builds are numbered 1.0.0 pre-releas
 
 ## Unreleased
 
+## 1.2.2
+
+Fixes for YouTube's native Playback Speed menu, returning to `1×` speed, Search language synchronization, and `PREF` cookie deduplication:
+
+- **Playback Speed (native menu & `1×` return):** restored `hookRateAssignments()` in `src/playback-speed.js` (using `Object.prototype.hasOwnProperty.call` for webOS 3 compatibility, gated on `enablePlaybackSpeed` and removed on `uninstall()`) so YouTube TV's `PlayerProxy` native **Settings → Playback speed** menu routes through the speed controller again; added native `video.playbackRate` reset to `1` in `attachElementShim` and in `installMseHook` at `speed === 1.0` so returning to Normal (`1×`) no longer inherits a stale non-`1×` native rate from YouTube's source-switch handler (`m.Ka`).
+- **Search Language & `PREF` Cookies:** updated `src/lang-settings-fix.ts` to clear `yt.leanback.default::search-menu-languages-key` on `I18N_LANGUAGE` changes (matching stock YouTube) so the Search keyboard layout, labels, and voice recognition locale switch with the UI language; expired stale path- and host-scoped `PREF` duplicates before writing the canonical `Domain=.youtube.com; Path=/` cookie (with boot-time deduplication when multiple `PREF` cookies exist); updated `prefsHl()` in `src/i18n/index.js` to prefer the canonical last `PREF` entry.
+- **Tests:** added headless regression tests `bench/speed-native-menu-test.cjs` and `bench/lang-settings-fix-test.cjs` (wired into `bench/run-all.sh`) and verified both fixes live on a webOS 25 TV.
+
+### Русский
+
+Исправления нативного меню скорости воспроизведения YouTube, возврата к `1×`, синхронизации языка Поиска и дедупликации `PREF` cookie:
+
+- **Скорость воспроизведения (нативное меню и возврат к `1×`):** восстановлен перехват `hookRateAssignments()` в `src/playback-speed.js` (через `Object.prototype.hasOwnProperty.call` для совместимости с webOS 3, только при включённом `enablePlaybackSpeed`, со снятием в `uninstall()`), чтобы нативное меню YouTube TV **Настройки → Скорость воспроизведения** снова проходило через контроллер скорости; добавлен сброс нативного `video.playbackRate` к `1` в `attachElementShim` и в `installMseHook` при `speed === 1.0`, чтобы возврат на «Обычную» (`1×`) не наследовал старую скорость от обработчика переключения источника (`m.Ka`).
+- **Язык Поиска и `PREF` cookie:** в `src/lang-settings-fix.ts` добавлено удаление `yt.leanback.default::search-menu-languages-key` при смене `I18N_LANGUAGE` (как в штатном YouTube), чтобы раскладка клавиатуры Поиска, подписи и локаль голосового поиска переключались вместе с языком интерфейса; добавлен сброс устаревших дубликатов `PREF` с привязкой к пути/хосту перед записью канонического cookie `Domain=.youtube.com; Path=/` (и дедупликация при запуске, если `PREF` несколько); `prefsHl()` в `src/i18n/index.js` теперь предпочитает последнюю (каноническую) запись `PREF`.
+- **Тесты:** добавлены headless-регрессионные тесты `bench/speed-native-menu-test.cjs` и `bench/lang-settings-fix-test.cjs` (подключены в `bench/run-all.sh`), оба исправления проверены вживую на ТВ с webOS 25.
+
 ## 1.2.1
 
 Remediation audit across playback, speed, SponsorBlock, UI/OLED, DeArrow, TypeScript modules, build/CI, and headless tests:
