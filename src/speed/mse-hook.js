@@ -137,6 +137,22 @@ export function attachElementShim(el, timeMap, { onRateRequest, onDetach }) {
     }
   );
 
+  // Reset any skewed native playbackRate left by the unwrapped player call
+  // before loadVideoById so Starfish does not stall under the MSE timescale shim.
+  if (
+    originals.playbackRate &&
+    originals.playbackRate.set &&
+    originals.playbackRate.get
+  ) {
+    try {
+      if (originals.playbackRate.get.call(el) !== 1) {
+        originals.playbackRate.set.call(el, 1);
+      }
+    } catch {
+      // Ignore read-only or detached media elements
+    }
+  }
+
   const initialSrc = el.src;
 
   defineProp('src', null, function (val, origSet) {
@@ -174,6 +190,21 @@ export function installMseHook(
     win.HTMLMediaElement.prototype,
     'src'
   );
+  const origPlaybackRateDesc = Object.getOwnPropertyDescriptor(
+    win.HTMLMediaElement.prototype,
+    'playbackRate'
+  );
+
+  function resetNativePlaybackRate(el) {
+    if (!el || !origPlaybackRateDesc || !origPlaybackRateDesc.set || !origPlaybackRateDesc.get) return;
+    try {
+      if (origPlaybackRateDesc.get.call(el) !== 1) {
+        origPlaybackRateDesc.set.call(el, 1);
+      }
+    } catch {
+      // Ignore read-only or detached media elements
+    }
+  }
 
   const sessions = new WeakMap();
   const urlToMs = new Map();
@@ -242,6 +273,7 @@ export function installMseHook(
           msToEl.set(ms, this);
           const session = sessions.get(ms);
           if (session) attach(this, session);
+          else if (decided.get(ms) === 1.0) resetNativePlaybackRate(this);
         }
         origSrcDesc.set.call(this, val);
       }
@@ -257,6 +289,7 @@ export function installMseHook(
     }
     const speed = decided.get(this);
     if (speed === 1.0) {
+      resetNativePlaybackRate(msToEl.get(this));
       return origAddSourceBuffer.call(this, mime);
     }
 

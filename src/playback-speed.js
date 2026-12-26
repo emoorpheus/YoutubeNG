@@ -109,10 +109,39 @@ export function enableNativeSpeedMenu(win) {
   };
 }
 
-// Direct player binding avoids mutating Object.prototype. Kept as a no-op
-// export only if called externally by older scripts/tests.
-export function hookRateAssignments() {
-  return () => {};
+// YouTube TV's PlayerProxy builds a plain `api = {}` object before the DOM
+// player exists and captures unwrapped `player.setPlaybackRate` closures.
+// Intercepting plain-object assignments keeps the native speed menu routed
+// through the speed controller.
+export function hookRateAssignments(win, controller, now = () => Date.now()) {
+  const proto = (win.Object || Object).prototype;
+  const previous = Object.getOwnPropertyDescriptor(proto, 'setPlaybackRate');
+  Object.defineProperty(proto, 'setPlaybackRate', {
+    configurable: true,
+    enumerable: false,
+    get() {
+      return undefined;
+    },
+    set(fn) {
+      if (Object(this) !== this) return;
+      const plain =
+        Object.getPrototypeOf(this) === proto &&
+        !Object.prototype.hasOwnProperty.call(this, 'constructor');
+      Object.defineProperty(this, 'setPlaybackRate', {
+        value:
+          plain && typeof fn === 'function'
+            ? wrapRate(fn, controller, now)
+            : fn,
+        writable: true,
+        configurable: true,
+        enumerable: true
+      });
+    }
+  });
+  return () => {
+    if (previous) Object.defineProperty(proto, 'setPlaybackRate', previous);
+    else delete proto.setPlaybackRate;
+  };
 }
 
 export function bindPlayerRate(player, controller, now = () => Date.now()) {
@@ -492,6 +521,7 @@ export function installSpeedFeature(win, { notify, configRead: cfgRead, getPlaye
   });
 
   const restoreMenu = enableNativeSpeedMenu(win);
+  const restoreRateHook = hookRateAssignments(win, ctrl);
   const restoreButton = installSpeedButtonPatch(
     win,
     () => cfgRead('enablePlaybackSpeed') !== false
@@ -555,6 +585,7 @@ export function installSpeedFeature(win, { notify, configRead: cfgRead, getPlaye
       setQualityCappedBySpeed(false);
       mseHook.uninstall();
       restoreMenu();
+      restoreRateHook();
       restoreButton();
       stopBindTimer();
       win.removeEventListener('hashchange', onHashChange);

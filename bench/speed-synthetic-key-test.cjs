@@ -62,12 +62,13 @@ const check = (name, ok, extra) => {
 };
 
 setTimeout(() => {
-  // 1. Enabled: synthetic Yellow ignored, real Yellow cycles, Object.prototype untouched
+  // 1. Enabled: synthetic Yellow ignored, real Yellow cycles, native-menu rate hook active
   const winOn = boot(true);
   const c = winOn.ytngSpeed;
   check('speed controller exposed when enabled', !!c);
-  check('Object.prototype.setPlaybackRate NOT mutated',
-    !Object.prototype.hasOwnProperty.call(winOn.Object.prototype, 'setPlaybackRate'));
+  const setRateDesc = Object.getOwnPropertyDescriptor(winOn.Object.prototype, 'setPlaybackRate');
+  check('Object.prototype.setPlaybackRate installed as non-enumerable when enabled',
+    !!setRateDesc && setRateDesc.enumerable === false && typeof setRateDesc.set === 'function');
   sendYellow(winOn, 405, true);
   sendYellow(winOn, 170, true);
   check('synthetic Yellow (405/170) ignored', c.getSpeed() === 1, c.getSpeed());
@@ -79,6 +80,8 @@ setTimeout(() => {
   check('no speed controller when enablePlaybackSpeed is false', winOff.ytngSpeed === null || winOff.ytngSpeed === undefined, winOff.ytngSpeed);
   check('Object.prototype.enableSpeedOptions NOT installed when disabled',
     !Object.prototype.hasOwnProperty.call(winOff.Object.prototype, 'enableSpeedOptions'));
+  check('Object.prototype.setPlaybackRate NOT installed when disabled',
+    !Object.prototype.hasOwnProperty.call(winOff.Object.prototype, 'setPlaybackRate'));
 
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
