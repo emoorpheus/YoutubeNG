@@ -47,8 +47,16 @@ function codeOf(tag) {
 }
 
 function prefsHl() {
-  const pref = (document.cookie || '').split('; ').find((x) => x.startsWith('PREF='));
-  return pref ? new URLSearchParams(pref.slice(5)).get('hl') : null;
+  const parts = (document.cookie || '').split(';');
+  let hl = null;
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i].trim();
+    if (part.indexOf('PREF=') === 0) {
+      const candidate = new URLSearchParams(part.slice(5)).get('hl');
+      if (candidate) hl = candidate;
+    }
+  }
+  return hl;
 }
 
 let detected = null;
